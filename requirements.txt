@@ -1,0 +1,19 @@
+# Núcleo do pipeline (main.py)
+numpy
+pandas
+networkx
+scikit-learn
+scipy
+python-louvain
+geopandas
+matplotlib
+joblib
+
+# Dashboard interativo (scripts/build_dashboard.py)
+folium
+
+# Geração de figuras e do short paper (scripts/build_*.py)
+Pillow
+reportlab
+python-docx
+pypdf

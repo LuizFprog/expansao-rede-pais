@@ -1,0 +1,33 @@
+# Ambiente Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+
+# Configuração local do Claude Code
+.claude/
+CLAUDE.md
+
+# Artigos de referência — material protegido de terceiros (não redistribuir)
+articles/
+
+# Saídas geradas pelo pipeline (regeneráveis com `python main.py`)
+outputs/
+
+# Bases geográficas (regeneráveis com `python scripts/download_basemap.py`)
+data/shapes/*
+!data/shapes/README.md
+
+# Dashboard, apresentações e snapshots gerados em docs/
+docs/
+
+# Documentos gerados na raiz (short paper, artigo)
+/*.pdf
+/*.docx
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
