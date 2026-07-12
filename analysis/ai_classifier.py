@@ -1,8 +1,8 @@
 """
-Classificador de viabilidade — IA central do TCC (Sprint 6).
+Classificador de prioridade de expansão.
 
-Substitui o GAE topológico (que produzia atalhos no mesmo rio) por um modelo
-real de classificação treinado nas 75 propostas de expansão geográfica.
+Modelo de classificação treinado nas propostas de expansão geográfica para
+prever o nível de prioridade de cada comunidade candidata.
 
 PROBLEMA QUE A IA RESOLVE
 -------------------------

@@ -2,7 +2,7 @@
 Grafo da rede hidrográfica da bacia amazônica para cálculo de distância fluvial.
 
 Fonte: data/shapes/hidrografia.shp — Natural Earth 10m, recortado e filtrado
-       pelo scripts/download_basemap.py (Sprint 1.5).
+       pelo scripts/download_basemap.py.
 
 API principal:
   build_river_graph(precision=3)
@@ -18,7 +18,7 @@ Limitações conhecidas:
   - Natural Earth 10m representa apenas os ~25 maiores rios da bacia.
     Cidades distantes desses rios terão snap_dist > 50 km e suas distâncias
     fluviais serão estimativas grosseiras.
-  - Para precisão maior, considerar Sprint 3.5 com HydroSHEDS HydroRIVERS.
+  - Para precisão maior, considerar bases como HydroSHEDS/HydroRIVERS.
 """
 
 import math
@@ -324,7 +324,7 @@ def fluvial_path_node_ids(
     None se não há caminho.
 
     Útil para análise de sobreposição entre caminhos (compare conjuntos de
-    node_ids de dois gaps ou de um gap vs. uma aresta PAIS existente).
+    node_ids de duas rotas ou de uma rota vs. uma aresta PAIS existente).
     """
     try:
         return nx.shortest_path(
@@ -392,7 +392,7 @@ def fluvial_path_pais_pair_node_ids(
 
 
 # ---------------------------------------------------------------------------
-# Sobreposição entre caminhos: identifica gaps cujo trajeto fluvial real
+# Sobreposição entre caminhos: identifica rotas cujo trajeto fluvial real
 # coincide com leito de rio já coberto pela infraestrutura PAIS.
 # ---------------------------------------------------------------------------
 
@@ -405,11 +405,9 @@ def compute_pais_edge_paths(
     Para cada aresta existente do PAIS, computa o conjunto de node_ids
     do grafo de rios que estão em sua rota fluvial.
 
-    Retorna dict {(u, v): set[node_id]}.
-
-    Diferença para a versão antiga (UNIÃO global): preserva a identidade
-    de cada aresta, permitindo medir sobreposição com aresta específica
-    (não com a malha PAIS como um todo).
+    Retorna dict {(u, v): set[node_id]}. Preserva a identidade de cada
+    aresta, permitindo medir a sobreposição com uma aresta específica (e
+    não com a malha PAIS como um todo).
     """
     edge_paths: dict = {}
     n_com_caminho = 0
@@ -426,52 +424,37 @@ def compute_pais_edge_paths(
 
 
 def overlap_max_single_edge(
-    gap_node_ids: Optional[list],
+    rota_node_ids: Optional[list],
     edge_paths: dict,
 ) -> tuple[float, Optional[tuple]]:
     """
-    Sobreposição máxima do gap com UMA aresta PAIS específica.
+    Sobreposição máxima da rota com UMA aresta PAIS específica.
 
     Para cada aresta PAIS (u, v) com seu conjunto de vértices, computa:
-        overlap_pct = 100 * |gap_set ∩ edge_set| / |gap_set|
-    Retorna o MÁXIMO entre todas as arestas + o par (u, v) responsável.
+        overlap_pct = 100 * |rota ∩ aresta| / |rota|
+    Retorna o MÁXIMO entre todas as arestas e o par (u, v) responsável.
 
-    Interpretação: se o gap (X, Y) tem 80% de sobreposição com aresta
-    (A, B), significa que 80% do caminho fluvial X→Y coincide com o
-    leito de rio que (A, B) já ocupa — duplicação de infraestrutura
-    no mesmo trecho de rio.
+    Interpretação: se a rota (X, Y) tem 80% de sobreposição com a aresta
+    (A, B), então 80% do caminho fluvial X→Y coincide com o leito de rio
+    que (A, B) já ocupa: duplicação de infraestrutura no mesmo trecho.
 
-    Retorna (0.0, None) se gap não tem caminho fluvial.
+    Retorna (0.0, None) se a rota não tem caminho fluvial.
     """
-    if not gap_node_ids:
+    if not rota_node_ids:
         return 0.0, None
 
-    gap_set = set(gap_node_ids)
-    n_gap = len(gap_set)
+    rota_set = set(rota_node_ids)
+    n_rota = len(rota_set)
     best_pct = 0.0
     best_edge = None
 
     for edge_key, edge_set in edge_paths.items():
         if not edge_set:
             continue
-        common = gap_set & edge_set
-        pct = 100.0 * len(common) / n_gap
+        common = rota_set & edge_set
+        pct = 100.0 * len(common) / n_rota
         if pct > best_pct:
             best_pct = pct
             best_edge = edge_key
 
     return best_pct, best_edge
-
-
-def overlap_with_pais_union(
-    gap_node_ids: Optional[list],
-    pais_node_set: set,
-) -> float:
-    """
-    Versão antiga (UNIÃO): % do gap em algum trecho PAIS qualquer.
-    Mantida para diagnóstico/comparação. Use overlap_max_single_edge
-    para análise prática.
-    """
-    if not gap_node_ids:
-        return 0.0
-    return 100.0 * sum(1 for n in gap_node_ids if n in pais_node_set) / len(gap_node_ids)

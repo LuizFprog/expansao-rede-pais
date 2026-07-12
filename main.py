@@ -1,35 +1,14 @@
 """
-Pipeline principal — Sprint 6.
+Pipeline principal do modelo de expansão da rede backhaul subfluvial (PAIS).
 
-Mudanças críticas em relação à v5:
-  - REMOVIDO: GAE topológico como gerador de "gaps" (produzia atalhos no
-    mesmo rio, já documentado como inútil).
-  - ADICIONADO: Random Forest treinado nas propostas de expansão para
-    classificar tier de prioridade — IA com objetivo alinhado ao TCC.
-  - REFATORADO: todos os PNGs e CSVs refletem a abordagem geográfica.
-  - PRESERVADO: análise de comunidades Louvain (descritiva, para o TCC),
-    grafo de rios e snap (Sprint 3), análise de expansão (Sprint 4).
+Executa, em sequência: carregamento dos dados PAIS, construção do grafo da
+hidrografia e cálculo das distâncias fluviais, análise descritiva das
+sub-regiões (Louvain), identificação e priorização das comunidades candidatas
+à expansão (classificador Random Forest) e organização das candidatas em uma
+topologia hub-and-spoke definida por um modelo gravitacional.
 
-Outputs principais:
-  outputs/
-    pais_propostas_expansao.csv      ← saída principal (75 candidatas, todas as features)
-    pais_modelo_ia.pkl               ← modelo treinado (Random Forest)
-    pais_modelo_ia_metricas.json     ← accuracy, F1, CV, feature importance
-    pais_ia_feature_importance.png   ← gráfico das features mais informativas
-    pais_ia_matriz_confusao.png      ← matriz de confusão 4×4
-    pais_ia_validacao_cruzada.png    ← scores em CV 5-fold
-    pais_mapa_infovias.png           ← cabos via thalweg real
-    pais_atual_vs_propostas.png      ← painel duplo com 75 propostas
-    pais_comunidades_nao_cobertas.png← comunidades GeoNames fora do PAIS
-    pais_louvain.png                 ← 8 sub-regiões do grafo PAIS (descritivo)
-
-DEPRECADOS (não regerados):
-  pais_gaps_priorizados.csv          ← GAE topológico, atalhos no mesmo rio
-  pais_gaps_mapa.png                 ← idem
-  pais_comparacao_matrizes.png       ← topologia "ideal" GAE absurda (densidade 8×)
-  pais_features_heatmap.png          ← subproduto do GAE, não output principal
-  pais_curva_aprendizado.png         ← curva do GAE deprecado
-  pais_embeddings_tsne.png           ← embeddings GAE
+Todas as saídas (mapas, tabelas, modelo treinado e metadados) são gravadas
+em outputs/.
 """
 
 import json
@@ -66,8 +45,7 @@ from visualization.ia_charts import (
 
 def main():
     print("=" * 72)
-    print(" PIPELINE PAIS — Sprint 6")
-    print(" (IA: classificador de viabilidade · GAE topológico DEPRECADO)")
+    print(" PIPELINE PAIS — expansão da rede backhaul subfluvial")
     print("=" * 72)
 
     # ------------------------------------------------------------------
@@ -90,7 +68,7 @@ def main():
                                     max_snap_km=config.RIVER_SNAP_KM)
 
     # função auxiliar de caminho fluvial para visualizações
-    def gap_river_path_fn(u, v):
+    def river_path_fn(u, v):
         return fluvial_path_pais_pair(G_rivers, snap_map, pais_coords, u, v)
 
     # ------------------------------------------------------------------
@@ -103,11 +81,11 @@ def main():
     maps.plot_communities(
         G, partition, pontes,
         config.output('pais_louvain.png'),
-        river_path_fn=gap_river_path_fn,
+        river_path_fn=river_path_fn,
     )
 
     # ------------------------------------------------------------------
-    # 4. Análise geográfica de expansão (Sprint 4) — núcleo do trabalho
+    # 4. Análise geográfica de expansão: núcleo do trabalho
     # ------------------------------------------------------------------
     print("\n" + "=" * 72)
     print(" ANÁLISE GEOGRÁFICA DE EXPANSÃO")
@@ -127,7 +105,7 @@ def main():
     print(f"\nPropostas salvas em '{out_csv}'  ({len(df_propostas)} candidatas)")
 
     # ------------------------------------------------------------------
-    # 5. IA — Classificador de prioridade de expansão (Sprint 6)
+    # 5. Classificador de prioridade de expansão
     # ------------------------------------------------------------------
     print("\n" + "=" * 72)
     print(" TREINAMENTO DO MODELO DE IA")
@@ -156,12 +134,12 @@ def main():
                    config.output('pais_ia_validacao_cruzada.png'))
 
     # ------------------------------------------------------------------
-    # 6. Pós-processamento Hub-and-Spoke (Sprint 7)
+    # 6. Pós-processamento hub-and-spoke: árvore de conexões
     # ------------------------------------------------------------------
     print("\n" + "=" * 72)
-    print(" HUB-AND-SPOKE (rev. 3) — árvore de conexões enraizada no rio")
-    print(" (Prim: cada nó liga ao vizinho mais próximo já conectado OU ao")
-    print("  rio pelo próprio snap, o que for menor · 100% conectadas)")
+    print(" HUB-AND-SPOKE — árvore de conexões enraizada no rio")
+    print(" (comunidades próximas ligam-se ao rio; as distantes conectam-se")
+    print("  ao vizinho de maior atração gravitacional · 100% conectadas)")
     print("=" * 72)
     df_propostas_hs = cluster_hub_spoke(df_propostas_pred)
     hs_stats = hub_spoke_stats(df_propostas_hs)
@@ -182,14 +160,14 @@ def main():
     # mapa atual — cabos seguindo thalweg real
     maps.plot_infovias(
         G, config.output('pais_mapa_infovias.png'),
-        river_path_fn=gap_river_path_fn,
+        river_path_fn=river_path_fn,
     )
 
     # painel duplo: atual (esq) vs. atual + propostas (dir)
     maps.plot_propostas_expansao(
         G, df_propostas_hs,
         config.output('pais_atual_vs_propostas.png'),
-        river_path_fn=gap_river_path_fn,
+        river_path_fn=river_path_fn,
         pais_coords=pais_coords,
         snap_pais_fn=snap_map,
         G_rivers=G_rivers,
@@ -200,14 +178,14 @@ def main():
     maps.plot_comunidades_descobertas(
         G, df_propostas_hs,
         config.output('pais_comunidades_nao_cobertas.png'),
-        river_path_fn=gap_river_path_fn,
+        river_path_fn=river_path_fn,
     )
 
-    # mapa hub-and-spoke (Sprint 7) — topologia agrupada
+    # mapa hub-and-spoke: topologia agrupada
     maps.plot_hub_spoke(
         G, df_propostas_hs,
         config.output('pais_hub_and_spoke.png'),
-        river_path_fn=gap_river_path_fn,
+        river_path_fn=river_path_fn,
     )
 
     # ------------------------------------------------------------------
@@ -215,8 +193,7 @@ def main():
     # ------------------------------------------------------------------
     meta = {
         'executado_em': datetime.now().isoformat(timespec='seconds'),
-        'sprint': 7,
-        'pipeline': 'IA = classificador + pós-processamento hub-and-spoke (gravitacional)',
+        'pipeline': 'classificador de prioridade + árvore hub-and-spoke gravitacional',
         'localidades_pais': len(nos_pais),
         'trechos_pais': len(arestas_pais),
         'comunidades_louvain': len(set(partition.values())),
@@ -243,7 +220,7 @@ def main():
     km_total = sum(d.get('extensao_km', 0) for _, _, d in G.edges(data=True))
 
     print("\n" + "=" * 72)
-    print(" RELATÓRIO FINAL — Sprint 7")
+    print(" RELATÓRIO FINAL")
     print("=" * 72)
     print(f"""
 INFRAESTRUTURA PAIS MODELADA
@@ -253,7 +230,7 @@ INFRAESTRUTURA PAIS MODELADA
   População PAIS: {pop_total:,} mil hab.
   Comunidades:    {len(set(partition.values()))} (Louvain)
 
-MODELO DE IA (Sprint 6 — substitui GAE topológico)
+MODELO DE PRIORIZAÇÃO
   Tipo:                 Random Forest classificador (200 árvores, depth 8)
   Alvo:                 Tier de prioridade (TOP / ALTO / MEDIO / BAIXO)
   Amostras de treino:   {metricas['n_amostras']}
@@ -261,7 +238,7 @@ MODELO DE IA (Sprint 6 — substitui GAE topológico)
   Accuracy (CV):        {metricas['accuracy_cv_mean']:.3f} ± {metricas['accuracy_cv_std']:.3f}
   F1 macro (CV):        {metricas['f1_macro_cv_mean']:.3f} ± {metricas['f1_macro_cv_std']:.3f}
 
-PÓS-PROCESSAMENTO HUB-AND-SPOKE (Sprint 7 rev. 3 — árvore de conexões)
+PÓS-PROCESSAMENTO HUB-AND-SPOKE (árvore de conexões)
   Candidatas conectadas:           {hs_stats['n_candidatas']} (100%)
   Diretos (ligados ao rio):        {hs_stats['n_diretos']}
   Gateways (próximas c/ cadeia):   {hs_stats['n_gateways']}

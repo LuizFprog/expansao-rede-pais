@@ -1,16 +1,13 @@
 """
-Visualizações da IA — versão Sprint 6 com explicações DENTRO da figura.
+Gráficos do classificador de prioridade.
 
-Cada gráfico inclui:
-  - Título descritivo
-  - Texto explicativo sobre o que a métrica significa
-  - Legendas com os nomes humanizados em português
-  - Anotações sobre como interpretar os valores
+Gera três figuras de leitura direta para o texto:
+  - pais_ia_feature_importance.png : importância de cada variável no modelo
+  - pais_ia_matriz_confusao.png    : matriz de confusão 4×4 (acertos e erros)
+  - pais_ia_validacao_cruzada.png  : acurácia e F1 na validação cruzada
 
-Substituem as imagens obsoletas:
-  - pais_features_heatmap.png    → pais_ia_feature_importance.png
-  - pais_comparacao_matrizes.png → pais_ia_matriz_confusao.png
-  - pais_curva_aprendizado.png   → pais_ia_validacao_cruzada.png
+Os nomes técnicos das variáveis são traduzidos para português pelos
+dicionários abaixo.
 """
 
 import numpy as np

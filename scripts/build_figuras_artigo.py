@@ -21,6 +21,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.lines as mlines
 import matplotlib.patches as mpatches
+from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Circle
 
 import config
 from data.nodes import nos_pais
@@ -179,10 +180,11 @@ def fig_arvore(G, df, rpf, path):
 # TABELAS EM IMAGEM
 # ===========================================================================
 
-def _tabela(titulo, headers, rows, path, col_w=None, destaque_ultima=False):
+def _tabela(titulo, headers, rows, path, col_w=None, destaque_ultima=False,
+            left_cols=(0,), escala=1.6, fs=11):
     n_rows = len(rows) + 1
-    fig_h = 0.55 * n_rows + 0.9
-    fig, ax = plt.subplots(figsize=(9.5, fig_h))
+    fig_h = 0.55 * n_rows * (escala / 1.6) + 0.9
+    fig, ax = plt.subplots(figsize=(9.6, fig_h))
     ax.axis('off'); fig.patch.set_facecolor('white')
 
     ax.set_title(titulo, fontsize=13, fontweight='bold', color='#0d4a3a',
@@ -190,10 +192,9 @@ def _tabela(titulo, headers, rows, path, col_w=None, destaque_ultima=False):
 
     tab = ax.table(cellText=rows, colLabels=headers, cellLoc='center',
                    loc='center', colWidths=col_w)
-    tab.auto_set_font_size(False); tab.set_fontsize(11)
-    tab.scale(1, 1.6)
+    tab.auto_set_font_size(False); tab.set_fontsize(fs)
+    tab.scale(1, escala)
 
-    n_cols = len(headers)
     for (r, c), cell in tab.get_celld().items():
         cell.set_edgecolor('#cbd5e1')
         if r == 0:  # cabeçalho
@@ -204,9 +205,9 @@ def _tabela(titulo, headers, rows, path, col_w=None, destaque_ultima=False):
             if destaque_ultima and r == len(rows):
                 cell.set_facecolor('#dcfce7')
                 cell.set_text_props(fontweight='bold')
-        if c == 0:
+        if c in left_cols:
             cell.set_text_props(ha='left')
-            cell.PAD = 0.04
+            cell.PAD = 0.03
     plt.savefig(path, dpi=170, bbox_inches='tight', facecolor='white')
     plt.close()
     print(f"  ok  {path.name}")
@@ -255,6 +256,131 @@ def tab_arvore(meta, path):
 
 
 # ===========================================================================
+# FLUXOGRAMA DA METODOLOGIA + TABELAS DE MÉTODO
+# ===========================================================================
+
+def fig_metodologia(path):
+    """Fluxograma do pipeline: fontes de dados -> etapas -> resultados."""
+    AZUL_B, AZUL_F = '#2c5f8a', '#e8f1f8'
+    VERDE_B, VERDE_F = '#1f6b45', '#e6f2ea'
+    AMBAR_B, AMBAR_F = '#a9761a', '#fbf2df'
+    CINZA, TXT = '#3a3a3a', '#1c2b24'
+
+    fig, ax = plt.subplots(figsize=(8.6, 11.0))
+    ax.set_xlim(0, 100); ax.set_ylim(0, 100); ax.axis('off')
+    fig.patch.set_facecolor('white')
+
+    def caixa(x, y, w, h, texto, fc, ec, fs=11, lw=1.6):
+        ax.add_patch(FancyBboxPatch(
+            (x - w / 2, y - h / 2), w, h,
+            boxstyle='round,pad=0.6,rounding_size=1.4',
+            facecolor=fc, edgecolor=ec, linewidth=lw, zorder=3))
+        ax.text(x, y, texto, ha='center', va='center', fontsize=fs,
+                color=TXT, zorder=4, linespacing=1.25)
+
+    def seta(x, y1, y2):
+        ax.add_patch(FancyArrowPatch((x, y1), (x, y2), arrowstyle='-|>',
+                     mutation_scale=20, linewidth=2.0, color=CINZA, zorder=2))
+
+    def badge(x, y, n):
+        ax.add_patch(Circle((x, y), 2.4, facecolor=VERDE_B, edgecolor='white',
+                     linewidth=1.5, zorder=5))
+        ax.text(x, y, str(n), ha='center', va='center', color='white',
+                fontsize=11, weight='bold', zorder=6)
+
+    # entrada
+    ax.text(50, 98.2, 'FONTES DE DADOS', ha='center', va='center',
+            fontsize=12, weight='bold', color=AZUL_B)
+    fontes = [
+        'Rede PAIS\n(PERT, Ministério\ndas Comunicações)',
+        'Hidrografia\n(Natural Earth 10m)',
+        'Cidades ≥ 25 mil\n(Natural Earth)',
+        'Comunidades ≥ 5 mil\n(GeoNames)',
+    ]
+    xs = [15.5, 38.5, 61.5, 84.5]
+    for xc, t in zip(xs, fontes):
+        caixa(xc, 91.5, 21, 8.6, t, AZUL_F, AZUL_B, fs=9.2)
+    for xc in xs:
+        ax.add_patch(FancyArrowPatch((xc, 87.0), (50, 81.6), arrowstyle='-|>',
+                     mutation_scale=13, linewidth=1.3, color=CINZA,
+                     zorder=1, alpha=0.75))
+
+    # processamento
+    etapas = [
+        'Construção do grafo da hidrografia e cálculo\ndas distâncias fluviais reais (algoritmo de Dijkstra)',
+        'Filtragem das comunidades candidatas\n(população, distância mínima e sobreposição de rota)',
+        'Classificação de viabilidade e cálculo do\nScore de Expansão de cada candidata',
+        'Predição do nível de prioridade de cada\ncandidata (classificador Random Forest)',
+        'Organização em topologia hub-and-spoke\ndefinida pelo modelo gravitacional',
+    ]
+    ys = [77.0, 65.4, 53.8, 42.2, 30.6]
+    for i, (yc, t) in enumerate(zip(ys, etapas), start=1):
+        caixa(50, yc, 62, 8.8, t, VERDE_F, VERDE_B, fs=10)
+        badge(21.5, yc, i)
+        if i < len(etapas):
+            seta(50, yc - 4.9, ys[i] + 4.9)
+    seta(50, ys[-1] - 4.9, 24.0)
+
+    # saída
+    ax.text(50, 22.4, 'RESULTADOS', ha='center', va='center',
+            fontsize=12, weight='bold', color=AMBAR_B)
+    saidas = ['Mapas\ngeorreferenciados', 'Propostas\npriorizadas (CSV)',
+              'Dashboard\ninterativo']
+    xs2 = [22, 50, 78]
+    for xc, t in zip(xs2, saidas):
+        caixa(xc, 13.5, 25, 8.4, t, AMBAR_F, AMBAR_B, fs=9.6)
+    for xc in xs2:
+        ax.add_patch(FancyArrowPatch((50, 20.8), (xc, 17.9), arrowstyle='-|>',
+                     mutation_scale=12, linewidth=1.2, color=CINZA,
+                     zorder=1, alpha=0.75))
+
+    fig.subplots_adjust(left=0.02, right=0.98, top=0.99, bottom=0.01)
+    plt.savefig(path, dpi=200, bbox_inches='tight', facecolor='white')
+    plt.close()
+    print(f"  ok  {path.name}")
+
+
+def tab_trabalhos_relacionados(path):
+    headers = ['Trabalho', 'Tecnologia', 'Região',
+               'Modela rede\nfluvial', 'Planeja\nexpansão']
+    rows = [
+        ['De Guzman et al. (2019)', 'Boia relay Wi-Fi', 'Litoral (Filipinas)', 'Não', 'Não'],
+        ['Cavalcante et al. (2021)', '5G / rádio', 'Áreas remotas (Brasil)', 'Não', 'Não'],
+        ['De Souza et al. (2021)', 'Fibra / rádio', 'Faro, AM (Brasil)', 'Parcial', 'Não'],
+        ['Ahmmed et al. (2022)', 'Satélite LEO', 'Norte do Canadá', 'Não', 'Não'],
+        ['Santos (2023)', 'IoT / LoRa', 'Solimões, AM (Brasil)', 'Não', 'Não'],
+        ['Kurrapati et al. (2025)', 'Cabo submarino', 'Oceânico (global)', 'Não', 'Roteamento'],
+        ['Este trabalho', 'Fibra subfluvial', 'Amazônia (PAIS)', 'Sim', 'Sim'],
+    ]
+    _tabela('Comparação com trabalhos relacionados', headers, rows, path,
+            col_w=[0.25, 0.20, 0.24, 0.155, 0.155],
+            destaque_ultima=True, left_cols=(0,), escala=1.7, fs=10)
+
+
+def tab_parametros(path):
+    headers = ['Parâmetro', 'Valor', 'Justificativa']
+    rows = [
+        ['População mínima\n(Natural Earth)', '25.000 hab.',
+         'Limiar de cidade média na base; abaixo disso\na cobertura da fonte fica incompleta'],
+        ['População mínima\n(GeoNames)', '5.000 hab.',
+         'Inclui povoados ribeirinhos relevantes e mantém\npopulação positiva, exigida pelo modelo gravitacional'],
+        ['Distância mínima de\nlocalidade da rede', '30 km',
+         'Abaixo disso a comunidade já está no raio\nde atendimento da rede atual'],
+        ['Distância fluvial\nmáxima', '600 km',
+         'Alcance realista de um lançamento de cabo\na partir de um ponto da rede PAIS'],
+        ['Sobreposição máxima\nde rota', '30 %',
+         'Acima disso a proposta apenas duplica um\ncabo existente no mesmo trecho de rio'],
+        ['Tolerância de\nancoragem ao rio', '300 km',
+         'Distância máxima entre a localidade e o\nvértice de rio mais próximo'],
+        ['Pesos do Score\nde Expansão', '0,45 / 0,40 / 0,15',
+         'População, proximidade ao rio e distância fluvial;\nos dois primeiros pesam mais no benefício e no custo'],
+    ]
+    _tabela('Parâmetros do modelo e suas justificativas', headers, rows, path,
+            col_w=[0.24, 0.20, 0.56],
+            destaque_ultima=False, left_cols=(0, 2), escala=2.1, fs=10.5)
+
+
+# ===========================================================================
 # MAIN
 # ===========================================================================
 
@@ -276,11 +402,14 @@ def main():
     fig_rede_atual(G, rpf, OUT / 'fig_rede_atual.png')
     fig_comunidades(G, df, rpf, OUT / 'fig_comunidades.png')
     fig_arvore(G, df, rpf, OUT / 'fig_arvore_conexoes.png')
+    fig_metodologia(OUT / 'fig_metodologia.png')
 
     print("Gerando tabelas...")
     tab_viabilidade(df, OUT / 'tabela_viabilidade.png')
     tab_ia(metricas, OUT / 'tabela_desempenho_ia.png')
     tab_arvore(meta, OUT / 'tabela_arvore.png')
+    tab_trabalhos_relacionados(OUT / 'tabela_trabalhos_relacionados.png')
+    tab_parametros(OUT / 'tabela_parametros.png')
 
     print(f"\nTudo salvo em: {OUT}")
 

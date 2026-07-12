@@ -169,7 +169,7 @@ def _draw_curved_edges(G: nx.Graph, pos: dict, ax,
 
 # ---------------------------------------------------------------------------
 # Paleta CINZA NEUTRA para a rede existente quando NÃO queremos competir com
-# cores categóricas dos gaps. Status diferenciado por largura/estilo, não cor.
+# os marcadores das propostas. Status diferenciado por largura/estilo, não cor.
 # ---------------------------------------------------------------------------
 
 COR_REDE_NEUTRA = {
@@ -184,8 +184,8 @@ def _draw_edges_via_rios(G: nx.Graph, pos: dict, ax,
                          alpha_edges: float = 0.85,
                          neutral: bool = False):
     """
-    Sprint 6: desenha cabos PAIS seguindo o thalweg real dos rios
-    (mesmo helper que o dashboard usa). Substitui a Bezier estilística.
+    Desenha cabos PAIS seguindo o thalweg real dos rios (mesmo helper que
+    o dashboard usa).
 
     Se neutral=True usa paleta cinza (para o mapa de comunidades);
     caso contrário usa cor da infovia.
@@ -224,9 +224,8 @@ def _draw_edges_neutral(G: nx.Graph, pos: dict, ax,
     Desenha arestas em paleta CINZA NEUTRA (sem cores de infovia).
     Status é codificado por COR cinza (claro/médio/escuro) + linewidth/estilo.
 
-    Usado no mapa de gaps para que as 4 cores categóricas (vermelho/laranja/
-    amarelo/azul) dos gaps não competam visualmente com as 10 cores das
-    infovias originais.
+    Usado nos mapas de propostas para que os marcadores de viabilidade não
+    competam visualmente com as cores das infovias.
     """
     for u, v, d in G.edges(data=True):
         if u not in pos or v not in pos:
@@ -272,8 +271,8 @@ def _draw_base_network(G: nx.Graph, ax, alpha_edges: float = 0.85,
     """
     Desenha basemap geográfico (se disponível), arestas curvas e nós.
 
-    Sprint 6: se river_path_fn for fornecido, cabos PAIS seguem thalweg
-    real dos rios em vez da Bezier estilística.
+    Se river_path_fn for fornecido, os cabos PAIS seguem o thalweg real
+    dos rios em vez de uma curva estilística.
     """
     pos = _pos(G)
 
@@ -343,8 +342,8 @@ def _add_curve_disclaimer(ax):
 
 def plot_infovias(G: nx.Graph, output_path: str, river_path_fn=None):
     """
-    Sprint 6: aceita river_path_fn para traçar cabos PAIS seguindo
-    o thalweg real dos rios.
+    Mapa da rede PAIS colorida por infovia. Aceita river_path_fn para
+    traçar os cabos seguindo o thalweg real dos rios.
     """
     fig, ax = plt.subplots(figsize=(26, 14))
     ax.set_facecolor('#1a3a2a')
@@ -400,13 +399,7 @@ def plot_infovias(G: nx.Graph, output_path: str, river_path_fn=None):
 
 
 # ---------------------------------------------------------------------------
-# Plot 2 — Mapa de gaps prioritários (curvas bezier sobre rede existente)
-# ---------------------------------------------------------------------------
-
-
-
-# ---------------------------------------------------------------------------
-# Plot 2.5 — Comparação direta "Atual vs. Atual+Sugerido" (Sprint 3.1)
+# Cores de viabilidade das propostas de expansão
 # ---------------------------------------------------------------------------
 
 COR_VIABILIDADE = {
@@ -414,12 +407,6 @@ COR_VIABILIDADE = {
     'INTERMEDIÁRIO':  '#eab308',
     'DIFÍCIL':        '#f97316',
     'INVIÁVEL':       '#ef4444',
-}
-
-# Sprint 7 — cores dos tipos de spur (hub-and-spoke)
-COR_SPUR = {
-    'fluvial':   '#22d3ee',  # ciano: extensão pelo rio
-    'terrestre': '#f97316',  # laranja: ramal terrestre curto
 }
 
 
@@ -434,9 +421,7 @@ def plot_propostas_expansao(
     top_per_infovia: int = 5,   # mantido para compatibilidade, não usado
 ):
     """
-    Sprint 6 (revisado em 2 iterações):
-
-    Layout em 3 colunas (mapas mais respiráveis):
+    Painel de 3 colunas:
       ┌──────────────────┬──────────────────┬─────────────┐
       │  REDE PAIS ATUAL │  REDE + PROPOSTAS │  PAINEL DE  │
       │  (cores infovia, │  (75 candidatas:  │  ESTATÍSTI- │
@@ -444,10 +429,8 @@ def plot_propostas_expansao(
       │                  │  borda=viab.)     │             │
       └──────────────────┴──────────────────┴─────────────┘
 
-    Mudanças vs. versão anterior:
-      - 3 colunas: mapas não competem mais com caixas grandes de texto
-      - "Base de dados" + "Top viáveis" agora num painel lateral dedicado
-      - Mapas mais largos, marcadores ficam visíveis sem sobreposição
+    Os mapas ficam largos e os marcadores visíveis; as estatísticas e os
+    nomes das candidatas ficam num painel lateral dedicado.
     """
     if df_propostas is None or len(df_propostas) == 0:
         print('  ⚠ Sem propostas para plotar (df_propostas vazio)')
@@ -660,8 +643,7 @@ def plot_comunidades_descobertas(
     river_path_fn=None,
 ):
     """
-    Sprint 6 (revisado): mostra comunidades NÃO COBERTAS pelo PAIS
-    sobre o mapa, com:
+    Mostra as comunidades NÃO COBERTAS pelo PAIS sobre o mapa, com:
       - Rede PAIS atual COLORIDA por infovia (segue thalweg real)
       - Marcadores das candidatas: preenchimento = infovia atendente,
         borda = viabilidade (snap ao rio)
@@ -798,17 +780,12 @@ def plot_comunidades_descobertas(
 def plot_communities(G: nx.Graph, partition: dict, pontes: list,
                      output_path: str, river_path_fn=None):
     """
-    Sprint 6 (revisado): visualização puramente DESCRITIVA das sub-regiões
-    Louvain do grafo PAIS.
+    Visualização puramente DESCRITIVA das sub-regiões Louvain do grafo PAIS.
 
-    Mudanças vs. versão anterior:
-      - REMOVIDO: pontes "críticas" desenhadas em linhas retas vermelhas —
-        eram artefato do conceito GAE (vulnerabilidade topológica), e
-        confundiam com os gaps obsoletos.
-      - ADICIONADO: cabos PAIS seguem THALWEG REAL dos rios (river_path_fn),
-        em cinza médio para não competir com as cores das comunidades.
-      - PRESERVADO: agrupamento Louvain das localidades por cor.
-      - PRESERVADO: hubs com label.
+      - Cabos PAIS seguem o thalweg real dos rios (river_path_fn), em cinza
+        médio para não competir com as cores das comunidades.
+      - Localidades agrupadas por comunidade (cor).
+      - Hubs rotulados.
     """
     pos     = _pos(G)
     num_com = len(set(partition.values()))
@@ -905,7 +882,7 @@ def plot_communities(G: nx.Graph, partition: dict, pontes: list,
         "O algoritmo Louvain agrupa\n"
         "localidades com mais conexões\n"
         "entre si do que com o resto.\n\n"
-        "Cores = sub-regiões topológicas.\n"
+        "Cores = sub-regiões da rede.\n"
         "Cabos seguem o thalweg real dos\n"
         "rios (não linha reta).\n\n"
         f"Sub-regiões detectadas:  {num_com}\n"
@@ -928,7 +905,7 @@ def plot_communities(G: nx.Graph, partition: dict, pontes: list,
 
 
 # ---------------------------------------------------------------------------
-# Plot 5 — Topologia hub-and-spoke (Sprint 7 — rev. 3: árvore de conexões)
+# Topologia hub-and-spoke: árvore de conexões
 # ---------------------------------------------------------------------------
 
 # Cores POR PAPEL na árvore (este mapa foca a estrutura, não as infovias)
@@ -947,9 +924,9 @@ def plot_hub_spoke(
     river_path_fn=None,
 ):
     """
-    Sprint 7 rev. 3: mapa da árvore de conexões hub-and-spoke.
+    Mapa da árvore de conexões hub-and-spoke.
 
-    Estrutura representada (Prim enraizado no rio — 100% conectadas):
+    Estrutura representada (árvore enraizada no rio, 100% conectadas):
       - DIRETO: ligado ao rio pelo próprio snap, sem filhos — ponto cinza.
       - GATEWAY: próxima do rio com cadeia pendurada — ponto ciano.
       - HUB: distante com filhos — ponto dourado com rótulo "nome (+n)".
@@ -1051,7 +1028,7 @@ def plot_hub_spoke(
     ]
     ax.legend(handles=leg_topologia, loc='lower left', fontsize=8.5,
               framealpha=0.92, facecolor='#0a150e', labelcolor='white',
-              title='Árvore de conexões (rev. 3)', title_fontsize=9.5)
+              title='Árvore de conexões', title_fontsize=9.5)
 
     # ---- 4. Caixa de estatísticas ----
     vc = df_propostas['Tipo_No'].value_counts()
@@ -1087,7 +1064,7 @@ def plot_hub_spoke(
         linhas_arv = ['  (nenhuma árvore com ≥ 2 nós)']
 
     txt = (
-        f"ÁRVORE DE CONEXÕES (rev. 3)\n"
+        f"ÁRVORE DE CONEXÕES\n"
         f"──────────────────────────────────────\n"
         f"Candidatas conectadas:    {len(df_propostas):>3}  (100%)\n"
         f"  Diretos (rio):          {vc.get('direto', 0):>3}\n"
@@ -1110,8 +1087,8 @@ def plot_hub_spoke(
                       edgecolor='#1e7a5a', linewidth=1.2, alpha=0.95))
 
     _estilo_eixos(ax,
-        'Árvore de conexões hub-and-spoke das propostas de expansão (rev. 3)',
-        'Cada nó liga ao vizinho mais próximo já conectado ou ao rio, o que for menor · 100% conectadas',
+        'Árvore de conexões hub-and-spoke das propostas de expansão',
+        'Comunidades próximas ligam-se ao rio; as distantes, ao vizinho de maior atração gravitacional · 100% conectadas',
     )
     plt.tight_layout()
     plt.savefig(output_path, dpi=150, bbox_inches='tight',

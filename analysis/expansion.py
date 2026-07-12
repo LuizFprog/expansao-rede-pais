@@ -1,8 +1,7 @@
 """
-Análise geográfica de expansão da rede PAIS (Sprint 4).
+Análise geográfica de expansão da rede PAIS.
 
-Diferente da análise topológica (gaps.py via GAE), que detecta atalhos
-intra-rio, este módulo identifica:
+Identifica:
   - Cidades brasileiras NÃO atendidas pelo PAIS
   - Comunidades ribeirinhas em rios sem cabo PAIS
   - Possíveis conexões internacionais (Pan-Amazônia, marcadas como
@@ -165,7 +164,7 @@ def analyze_expansion(
 
     if verbose:
         print("=" * 72)
-        print(" Análise de expansão geográfica (Sprint 4)")
+        print(" Análise de expansão geográfica")
         print("=" * 72)
 
     # 1. Carregar candidatas

@@ -1,35 +1,22 @@
 """
-Pós-processamento hub-and-spoke (Sprint 7 — revisão 3: árvore de conexões).
+Pós-processamento hub-and-spoke: organiza as comunidades candidatas em uma
+árvore de conexões enraizada no rio, guiada por atração gravitacional.
 
-Evolução do algoritmo:
-  rev. 1: clusterizava todas as candidatas (inclusive as próximas do rio)
-          — conceitualmente errado.
-  rev. 2: próximas = conexão direta; distantes agrupavam em polos com teto
-          de 50 km — mas o teto deixava 16 polos isolados, sem arranjo
-          coletivo de conexão.
-  rev. 3 (atual): TODAS as candidatas terminam conectadas, numa ÁRVORE
-          enraizada no rio, construída pelo algoritmo de Prim (árvore
-          geradora mínima):
+Regra de construção (via conservadora):
+  - Próximas do rio (VIÁVEL < 5 km, INTERMEDIÁRIO 5–30 km): ligam-se
+    diretamente ao rio (custo = distância de ancoragem própria).
+  - Distantes (DIFÍCIL, INVIÁVEL): processadas em ordem decrescente de
+    Score. A DISTÂNCIA decide rio vs terra (um nó só se liga a um vizinho
+    já conectado se ele estiver mais perto que o próprio acesso ao rio); a
+    ATRAÇÃO GRAVITACIONAL F = (pop_u × pop_v) / d² (Tinbergen, 1962) decide
+    a QUAL vizinho ligar, fazendo as comunidades maiores e mais centrais
+    emergirem como concentradores.
 
-  - PRÓXIMAS do rio (VIÁVEL < 5 km, INTERMEDIÁRIO 5–30 km): ligam-se
-    diretamente ao rio (custo = snap próprio). Não encadeiam entre si.
-  - DISTANTES (DIFÍCIL, INVIÁVEL): entram na árvore uma a uma, sempre pela
-    ligação mais barata disponível — ou o nó mais próximo já conectado
-    (próxima OU distante), ou o rio pelo próprio snap, o que for MENOR.
-    Sem teto: a regra min(vizinho, rio) é autolimitada (nenhuma ligação
-    sai mais cara que o snap do próprio nó).
-
-  Papéis emergem da estrutura da árvore:
-    - direto:   sem filhos, ligado ao rio (próxima OU distante cujo snap
-                era mais curto que qualquer vizinho).
-    - gateway:  próxima do rio COM filhos — porta de entrada no rio para
-                uma cadeia de distantes.
-    - hub:      distante COM filhos — concentra as vizinhas; pode haver
-                mais de um hub por grupo (hubs intermediários na cadeia).
+Todas as candidatas terminam conectadas. Os papéis emergem da árvore:
+    - direto:   sem filhos, ligado ao rio.
+    - gateway:  próxima do rio com filhos (porta de entrada de uma cadeia).
+    - hub:      distante com filhos (concentra as vizinhas).
     - terminal: sem filhos, ligado a outro nó (ponta da cadeia).
-
-A atração gravitacional F = (pop_filho × pop_pai) / d² (Tinbergen, 1962)
-é registrada para cada ligação nó→nó como métrica de coesão.
 
 API:
     df_hs = cluster_hub_spoke(df_propostas)
@@ -144,7 +131,7 @@ def cluster_hub_spoke(
 
     if verbose:
         vc = df['Tipo_No'].value_counts()
-        print(f"  Árvore gravitacional (rev.4): "
+        print(f"  Árvore gravitacional: "
               f"{vc.get('direto', 0)} diretos · "
               f"{vc.get('gateway', 0)} gateways · "
               f"{vc.get('hub', 0)} hubs · "
@@ -180,7 +167,7 @@ def _descendentes(df: pd.DataFrame) -> dict:
 
 
 def hub_spoke_stats(df: pd.DataFrame) -> dict:
-    """Resumo numérico da árvore (rev. 3)."""
+    """Resumo numérico da árvore."""
     vc = df['Tipo_No'].value_counts()
     liga_rio = df['Parent'] == 'RIO'
     raizes_com_filhos = df[liga_rio & (df['N_Filhos'] > 0)]
@@ -205,7 +192,7 @@ def hub_spoke_stats(df: pd.DataFrame) -> dict:
 def print_hub_spoke_report(df: pd.DataFrame, stats: dict) -> None:
     """Imprime relatório com as árvores formadas."""
     print("\n" + "=" * 72)
-    print(" PÓS-PROCESSAMENTO HUB-AND-SPOKE (rev. 3 — árvore de conexões)")
+    print(" PÓS-PROCESSAMENTO HUB-AND-SPOKE — árvore de conexões")
     print("=" * 72)
     print(f"  Candidatas conectadas:        {stats['n_candidatas']} (100%)")
     print(f"  Diretos (ligados ao rio):     {stats['n_diretos']}")
