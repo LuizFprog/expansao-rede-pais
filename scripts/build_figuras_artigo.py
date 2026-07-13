@@ -111,69 +111,14 @@ def fig_comunidades(G, df, rpf, path):
     print(f"  ok  {path.name}")
 
 
-def fig_arvore(G, df, rpf, path):
-    fig, ax = plt.subplots(figsize=(24, 13))
-    ax.set_facecolor('#1a3a2a'); fig.patch.set_facecolor('#0d1f14')
-    _draw_base_network(G, ax, alpha_edges=0.65, river_path_fn=rpf)
-
-    coords = {r['Cidade_Candidata']: (float(r['Lon']), float(r['Lat']))
-              for _, r in df.iterrows()}
-    papel = {r['Cidade_Candidata']: r['Tipo_No'] for _, r in df.iterrows()}
-
-    # ligações
-    for _, no in df[df['Parent'] != 'RIO'].iterrows():
-        pai = no['Parent']
-        if pai not in coords:
-            continue
-        px, py = coords[pai]
-        cx, cy = coords[no['Cidade_Candidata']]
-        if papel.get(pai) == 'gateway':
-            cor, dash = COR_PAPEL_HS['gateway'], (0, (6, 4))
-        else:
-            cor, dash = COR_PAPEL_HS['terminal'], 'solid'
-        ax.plot([cx, px], [cy, py], color=cor, linewidth=1.5,
-                linestyle=dash, alpha=0.9, zorder=5, solid_capstyle='round')
-
-    # pontos por papel
-    est = {'direto': (16, 'none', 0.0, 7), 'terminal': (24, 'none', 0.0, 8),
-           'gateway': (46, 'white', 0.9, 8), 'hub': (70, 'white', 1.2, 9)}
-    for tp, (s, ec, lw, z) in est.items():
-        sub = df[df['Tipo_No'] == tp]
-        if len(sub):
-            ax.scatter(sub['Lon'].astype(float), sub['Lat'].astype(float),
-                       s=s, c=COR_PAPEL_HS[tp], edgecolors=ec, linewidths=lw,
-                       alpha=0.95, zorder=z)
-
-    leg = [
-        mlines.Line2D([], [], marker='o', linestyle='', markersize=5,
-                      markerfacecolor=COR_PAPEL_HS['direto'], markeredgecolor='none',
-                      label='Ligação direta ao rio'),
-        mlines.Line2D([], [], marker='o', linestyle='', markersize=7,
-                      markerfacecolor=COR_PAPEL_HS['gateway'],
-                      markeredgecolor='white', markeredgewidth=0.8,
-                      label='Porta de entrada no rio (gateway)'),
-        mlines.Line2D([], [], marker='o', linestyle='', markersize=9,
-                      markerfacecolor=COR_PAPEL_HS['hub'],
-                      markeredgecolor='white', markeredgewidth=1.0,
-                      label='Concentrador (hub)'),
-        mlines.Line2D([], [], marker='o', linestyle='', markersize=6,
-                      markerfacecolor=COR_PAPEL_HS['terminal'], markeredgecolor='none',
-                      label='Ponta de cadeia (terminal)'),
-        mlines.Line2D([], [], color=COR_PAPEL_HS['terminal'], linewidth=1.8,
-                      label='Ligação entre comunidades'),
-        mlines.Line2D([], [], color=COR_PAPEL_HS['gateway'], linewidth=1.8,
-                      linestyle=(0, (6, 4)), label='Entrada no rio via gateway'),
-    ]
-    ax.legend(handles=leg, loc='lower left', fontsize=8.5,
-              framealpha=0.9, facecolor='#0a150e', labelcolor='white',
-              title='Árvore de conexões', title_fontsize=9.5)
-    _estilo_eixos(ax,
-        'Rede de conexões proposta',
-        'Comunidades distantes ligam-se ao vizinho de maior atração gravitacional · 100% conectadas')
-    plt.tight_layout()
-    plt.savefig(path, dpi=170, bbox_inches='tight', facecolor=fig.get_facecolor())
-    plt.close()
-    print(f"  ok  {path.name}")
+def fig_arvore(G, df, rpf, path, G_rivers, cand_snap, pais_snap, pais_coords):
+    """Versão limpa do mapa hub-and-spoke para o artigo (sem a caixa de
+    estatísticas), idêntica em lógica ao mapa principal."""
+    from visualization.maps import plot_hub_spoke
+    plot_hub_spoke(G, df, path, river_path_fn=rpf,
+                   G_rivers=G_rivers, cand_snap=cand_snap,
+                   pais_snap=pais_snap, pais_coords=pais_coords,
+                   mostrar_caixa=False)
 
 
 # ===========================================================================
@@ -243,16 +188,85 @@ def tab_ia(metricas, path):
 
 def tab_arvore(meta, path):
     hs = meta['hub_spoke']
+    n_rio = hs['n_hubs'] + hs['n_diretos']
     rows = [
-        ['Ligação direta ao rio', str(hs['n_diretos'])],
-        ['Concentrador (hub)', str(hs['n_hubs'])],
-        ['Porta de entrada (gateway)', str(hs['n_gateways'])],
-        ['Ponta de cadeia (terminal)', str(hs['n_terminais'])],
+        ['Hub (concentra vizinhas, liga ao rio)', str(hs['n_hubs'])],
+        ['Spoke (liga a um hub)', str(hs['n_terminais'])],
+        ['Isolada (sem hub no alcance, liga ao rio)', str(hs['n_diretos'])],
+        ['Comunidades que tocam o rio', str(n_rio)],
         ['Total conectado', f"{hs['n_candidatas']} (100%)"],
     ]
-    _tabela('Tabela 3 — Papel das comunidades na rede de conexões',
+    _tabela('Papel das comunidades na topologia hub-and-spoke',
             ['Papel na rede', 'Comunidades'],
-            rows, path, col_w=[0.62, 0.38], destaque_ultima=True)
+            rows, path, col_w=[0.68, 0.32], destaque_ultima=True)
+
+
+# ===========================================================================
+# ANÁLISE DE SENSIBILIDADE DOS PESOS DO SCORE
+# ===========================================================================
+
+def fig_sensibilidade(df, path):
+    """Varia os pesos do Score de Expansão e mede a estabilidade do ranking
+    de prioridade (correlação de Spearman com o ranking original)."""
+    from scipy.stats import spearmanr
+
+    pl = np.log1p(df['Populacao'])
+    c_pop = (pl - pl.min()) / (pl.max() - pl.min() + 1e-9)
+    c_snap = 1 - df['Snap_Rio_km'].clip(0, 100) / 100
+    c_dist = 1 - df['Dist_Fluvial_km'].clip(0, 600) / 600
+
+    def score(wp, ws, wd):
+        return wp * c_pop + ws * c_snap + wd * c_dist
+
+    base = score(0.45, 0.40, 0.15)
+    n_top = int((df['Viabilidade'] == 'VIÁVEL').sum()) or 19
+    base_top = set(base.sort_values(ascending=False).head(n_top).index)
+
+    # (rótulo, pesos, moderado?) — dos mais parecidos ao base aos extremos
+    cen = [
+        ('Proximidade dominante\n(0,20 / 0,70 / 0,10)', (0.20, 0.70, 0.10), True),
+        ('Pesos iguais\n(0,33 / 0,33 / 0,33)', (1/3, 1/3, 1/3), True),
+        ('População dominante\n(0,70 / 0,20 / 0,10)', (0.70, 0.20, 0.10), True),
+        ('Só proximidade ao rio\n(0 / 1 / 0)', (0, 1, 0), False),
+        ('Só população\n(1 / 0 / 0)', (1, 0, 0), False),
+        ('Só distância fluvial\n(0 / 0 / 1)', (0, 0, 1), False),
+    ]
+    nomes, rhos, ovs, mod = [], [], [], []
+    for nome, (wp, ws, wd), m in cen:
+        s = score(wp, ws, wd)
+        rho = spearmanr(base, s).correlation
+        ov = len(base_top & set(s.sort_values(ascending=False)
+                                 .head(n_top).index))
+        nomes.append(nome); rhos.append(rho); ovs.append(ov); mod.append(m)
+
+    fig, ax = plt.subplots(figsize=(9.6, 5.2)); fig.patch.set_facecolor('white')
+    y = list(range(len(nomes)))[::-1]
+    cores = ['#1f6b45' if m else '#a9761a' for m in mod]
+    ax.barh(y, rhos, color=cores, edgecolor='white', height=0.66, zorder=3)
+    for yi, r, ov in zip(y, rhos, ovs):
+        ax.text(r + 0.015, yi, f'{r:.2f}   ({ov}/{n_top} no topo)',
+                va='center', fontsize=10, color='#1c2b24')
+    ax.axvline(0.8, color='#64748b', linestyle='--', linewidth=1, zorder=2)
+    ax.text(0.8, len(nomes) - 0.35, ' concordância alta (0,8)',
+            fontsize=8.5, color='#64748b', va='bottom')
+    ax.set_yticks(y); ax.set_yticklabels(nomes, fontsize=9.5)
+    ax.set_xlim(0, 1.28); ax.set_xlabel(
+        'Concordância do ranking com os pesos adotados (correlação de Spearman)',
+        fontsize=10.5)
+    ax.set_title('Sensibilidade da priorização aos pesos do Score de Expansão',
+                 fontsize=13, fontweight='bold', color='#0d4a3a', loc='left',
+                 pad=12)
+    leg = [mpatches.Patch(color='#1f6b45', label='Variação moderada dos pesos'),
+           mpatches.Patch(color='#a9761a', label='Peso concentrado em um fator')]
+    ax.legend(handles=leg, loc='lower right', fontsize=9, framealpha=0.9)
+    for s in ('top', 'right'):
+        ax.spines[s].set_visible(False)
+    ax.set_axisbelow(True)
+    ax.grid(axis='x', color='#e2e8f0', linewidth=0.8)
+    plt.tight_layout()
+    plt.savefig(path, dpi=170, facecolor='white', bbox_inches='tight')
+    plt.close()
+    print(f"  ok  {path.name}")
 
 
 # ===========================================================================
@@ -372,6 +386,8 @@ def tab_parametros(path):
          'Acima disso a proposta apenas duplica um\ncabo existente no mesmo trecho de rio'],
         ['Tolerância de\nancoragem ao rio', '300 km',
          'Distância máxima entre a localidade e o\nvértice de rio mais próximo'],
+        ['Alcance máximo\nspoke → hub', '150 km',
+         'Distância máxima de uma ligação ao hub; além dela\na comunidade vira um hub e liga ao rio'],
         ['Pesos do Score\nde Expansão', '0,45 / 0,40 / 0,15',
          'População, proximidade ao rio e distância fluvial;\nos dois primeiros pesam mais no benefício e no custo'],
     ]
@@ -398,10 +414,16 @@ def main():
     metricas = json.load(open(config.output('pais_modelo_ia_metricas.json'), encoding='utf-8'))
     meta = json.load(open(config.output('pais_pipeline_metadata.json'), encoding='utf-8'))
 
+    cand_coords = {r['Cidade_Candidata']: (float(r['Lat']), float(r['Lon']))
+                   for _, r in df.iterrows()}
+    cand_snap = snap_pais_to_rivers(G_rivers, cand_coords,
+                                    max_snap_km=config.RIVER_SNAP_KM)
+
     print("Gerando figuras limpas...")
     fig_rede_atual(G, rpf, OUT / 'fig_rede_atual.png')
     fig_comunidades(G, df, rpf, OUT / 'fig_comunidades.png')
-    fig_arvore(G, df, rpf, OUT / 'fig_arvore_conexoes.png')
+    fig_arvore(G, df, rpf, OUT / 'fig_arvore_conexoes.png',
+               G_rivers, cand_snap, snap_map, pais_coords)
     fig_metodologia(OUT / 'fig_metodologia.png')
 
     print("Gerando tabelas...")
@@ -410,6 +432,7 @@ def main():
     tab_arvore(meta, OUT / 'tabela_arvore.png')
     tab_trabalhos_relacionados(OUT / 'tabela_trabalhos_relacionados.png')
     tab_parametros(OUT / 'tabela_parametros.png')
+    fig_sensibilidade(df, OUT / 'fig_sensibilidade.png')
 
     print(f"\nTudo salvo em: {OUT}")
 

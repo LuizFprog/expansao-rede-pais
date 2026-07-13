@@ -24,9 +24,10 @@ O pipeline (`main.py`) executa, em sequência:
    classifica-as por viabilidade (distância ao rio) e as pontua.
 4. **Priorização** — treina um classificador *Random Forest* que ordena as
    candidatas por prioridade.
-5. **Topologia** — organiza as candidatas em uma árvore de conexões enraizada
-   no rio, na qual a atração gravitacional (população × população / distância²)
-   elege os concentradores (*hubs*).
+5. **Topologia** — organiza as candidatas em uma topologia *hub-and-spoke*: a
+   atração gravitacional (população × população / distância²) elege os
+   concentradores (*hubs*), aos quais as demais comunidades se ligam, e cada
+   hub conecta-se à rede PAIS existente pelo leito do rio.
 
 ## Instalação
 
@@ -64,8 +65,9 @@ visualization/
   ia_charts.py           # gráficos do classificador
 scripts/
   build_dashboard.py     # dashboard interativo (Folium)
-  build_figuras_artigo.py# figuras limpas para o artigo
-  build_short_paper.py   # short paper em formato IEEE
+  build_figuras_artigo.py# figuras e tabelas limpas para o artigo
+  build_short_paper.py   # short paper em formato IEEE (PDF e DOCX)
+  build_overleaf.py      # pacote LaTeX/IEEEtran para o Overleaf
   download_basemap.py    # download das bases geográficas
 main.py                  # orquestra o pipeline
 ```

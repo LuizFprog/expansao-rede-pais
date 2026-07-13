@@ -239,6 +239,10 @@ def analyze_expansion(
         infovia_pais = nos_pais[melhor_p]['infovia']
         viab = classificar_viabilidade(sd_c)
 
+        # coordenadas do vértice de rio onde a candidata ancora (para
+        # desenhar a ligação da comunidade ao rio nos mapas)
+        no_rio = G_rivers.nodes[rid_c]
+
         propostas.append({
             'Cidade_Candidata':     row['nome'],
             'UF':                   row.get('uf', ''),
@@ -253,6 +257,8 @@ def analyze_expansion(
             'Sobreposicao_pct':     round(overlap_pct, 1),
             'Lat':                  row['lat'],
             'Lon':                  row['lon'],
+            'Snap_Lat':             round(float(no_rio['lat']), 4),
+            'Snap_Lon':             round(float(no_rio['lon']), 4),
         })
 
     df = pd.DataFrame(propostas)

@@ -134,14 +134,15 @@ def main():
                    config.output('pais_ia_validacao_cruzada.png'))
 
     # ------------------------------------------------------------------
-    # 6. Pós-processamento hub-and-spoke: árvore de conexões
+    # 6. Pós-processamento hub-and-spoke: topologia gravitacional
     # ------------------------------------------------------------------
     print("\n" + "=" * 72)
-    print(" HUB-AND-SPOKE — árvore de conexões enraizada no rio")
-    print(" (comunidades próximas ligam-se ao rio; as distantes conectam-se")
-    print("  ao vizinho de maior atração gravitacional · 100% conectadas)")
+    print(" HUB-AND-SPOKE — topologia definida pelo modelo gravitacional")
+    print(" (cada comunidade liga-se ao hub de maior atração; só os hubs")
+    print("  se ligam ao rio · 100% conectadas)")
     print("=" * 72)
-    df_propostas_hs = cluster_hub_spoke(df_propostas_pred)
+    df_propostas_hs = cluster_hub_spoke(df_propostas_pred,
+                                        alcance_km=config.ALCANCE_HUB_KM)
     hs_stats = hub_spoke_stats(df_propostas_hs)
     print_hub_spoke_report(df_propostas_hs, hs_stats)
 
@@ -181,11 +182,19 @@ def main():
         river_path_fn=river_path_fn,
     )
 
-    # mapa hub-and-spoke: topologia agrupada
+    # mapa hub-and-spoke: cada hub liga-se à malha PAIS pelo rio
+    cand_coords = {r['Cidade_Candidata']: (float(r['Lat']), float(r['Lon']))
+                   for _, r in df_propostas_hs.iterrows()}
+    cand_snap = snap_pais_to_rivers(G_rivers, cand_coords,
+                                    max_snap_km=config.RIVER_SNAP_KM)
     maps.plot_hub_spoke(
         G, df_propostas_hs,
         config.output('pais_hub_and_spoke.png'),
         river_path_fn=river_path_fn,
+        G_rivers=G_rivers,
+        cand_snap=cand_snap,
+        pais_snap=snap_map,
+        pais_coords=pais_coords,
     )
 
     # ------------------------------------------------------------------
@@ -238,16 +247,14 @@ MODELO DE PRIORIZAÇÃO
   Accuracy (CV):        {metricas['accuracy_cv_mean']:.3f} ± {metricas['accuracy_cv_std']:.3f}
   F1 macro (CV):        {metricas['f1_macro_cv_mean']:.3f} ± {metricas['f1_macro_cv_std']:.3f}
 
-PÓS-PROCESSAMENTO HUB-AND-SPOKE (árvore de conexões)
-  Candidatas conectadas:           {hs_stats['n_candidatas']} (100%)
-  Diretos (ligados ao rio):        {hs_stats['n_diretos']}
-  Gateways (próximas c/ cadeia):   {hs_stats['n_gateways']}
-  Hubs (distantes c/ filhos):      {hs_stats['n_hubs']}
-  Terminais (pontas de cadeia):    {hs_stats['n_terminais']}
-  Grupos (árvores com ≥ 2 nós):    {hs_stats['n_arvores']}
-  Profundidade máxima:             {hs_stats['profundidade_max']} níveis
-  Km de ligações nó→nó:            {hs_stats['km_links_terrestres']}
-  Km de acessos diretos ao rio:    {hs_stats['km_acessos_rio']}
+TOPOLOGIA HUB-AND-SPOKE (modelo gravitacional)
+  Comunidades conectadas:          {hs_stats['n_candidatas']} (100%)
+  Hubs (concentram vizinhas):      {hs_stats['n_hubs']}
+  Spokes (ligados a um hub):       {hs_stats['n_terminais']}
+  Isoladas (sem hub no alcance):   {hs_stats['n_diretos']}
+  Ligadas à malha PAIS (rio):      {hs_stats['n_hubs'] + hs_stats['n_diretos']}
+  Km de cabo spoke→hub:            {hs_stats['km_links_terrestres']}
+  Km de cabo hub→PAIS (fluvial):   {hs_stats['km_acessos_rio']}
 
 ANÁLISE DE EXPANSÃO
   Candidatas avaliadas: {len(df_propostas)}

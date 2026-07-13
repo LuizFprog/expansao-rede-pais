@@ -916,26 +916,32 @@ COR_PAPEL_HS = {
     'terminal': '#f97316',   # laranja: ponta de cadeia (liga a outro nó)
 }
 
+# ligação de acesso ao rio (comunidade -> vértice de rio mais próximo)
+COR_ACESSO_RIO = '#6bb6d6'
+
 
 def plot_hub_spoke(
     G: nx.Graph,
     df_propostas,
     output_path: str,
     river_path_fn=None,
+    G_rivers=None,
+    cand_snap=None,
+    pais_snap=None,
+    pais_coords=None,
+    mostrar_caixa=True,
 ):
     """
-    Mapa da árvore de conexões hub-and-spoke.
+    Mapa da topologia hub-and-spoke ancorada na rede PAIS.
 
-    Estrutura representada (árvore enraizada no rio, 100% conectadas):
-      - DIRETO: ligado ao rio pelo próprio snap, sem filhos — ponto cinza.
-      - GATEWAY: próxima do rio com cadeia pendurada — ponto ciano.
-      - HUB: distante com filhos — ponto dourado com rótulo "nome (+n)".
-      - TERMINAL: ponta de cadeia — ponto laranja.
-      - Ligações nó→nó: laranja sólida (entre distantes) ou ciano
-        tracejada (quando o pai é um gateway — trecho de entrada no rio).
-      - Ligações ao RIO (snap próprio) não são desenhadas (implícitas).
-
-    Marcadores pequenos de propósito: o foco do mapa são os CAMINHOS.
+    Estrutura representada (100% das comunidades conectadas):
+      - HUB: concentra as comunidades vizinhas e liga-se à malha PAIS pelo
+        rio (ponto dourado, rótulo "nome (+n)").
+      - SPOKE (terminal): comunidade ligada a um hub (ponto laranja).
+      - ISOLADA (direto): sem hub no alcance, liga-se sozinha à malha (cinza).
+      - Ligações spoke → hub: laranja.
+      - Ligações hub → cidade PAIS: azul, seguindo o leito do rio (thalweg)
+        quando o grafo de rios é fornecido, senão em linha reta.
     """
     if df_propostas is None or len(df_propostas) == 0:
         print('  ⚠ Sem propostas para plotar hub-and-spoke')
@@ -943,6 +949,7 @@ def plot_hub_spoke(
     if 'Tipo_No' not in df_propostas.columns:
         print('  ⚠ df_propostas sem coluna Tipo_No — rode cluster_hub_spoke antes')
         return
+    from data.rivers import fluvial_path_between
 
     fig, ax = plt.subplots(figsize=(26, 14))
     ax.set_facecolor('#1a3a2a')
@@ -953,30 +960,51 @@ def plot_hub_spoke(
 
     coords = {r['Cidade_Candidata']: (float(r['Lon']), float(r['Lat']))
               for _, r in df_propostas.iterrows()}
-    papel  = {r['Cidade_Candidata']: r['Tipo_No']
-              for _, r in df_propostas.iterrows()}
 
-    # ---- 1. Ligações nó→nó (embaixo dos pontos) ----
-    links_df = df_propostas[df_propostas['Parent'] != 'RIO']
-    for _, row in links_df.iterrows():
+    # ---- 1. Ligações spoke → hub (linha reta) ----
+    for _, row in df_propostas[df_propostas['Tipo_No'] == 'terminal'].iterrows():
         pai = row['Parent']
         if pai not in coords:
             continue
         px, py = coords[pai]
         cx, cy = coords[row['Cidade_Candidata']]
-        if papel.get(pai) == 'gateway':
-            cor, estilo = COR_PAPEL_HS['gateway'], '--'
+        ax.plot([cx, px], [cy, py], color=COR_PAPEL_HS['terminal'],
+                linewidth=1.5, alpha=0.90, zorder=5, solid_capstyle='round')
+
+    # ---- 1b. Ligações hub → cidade PAIS (pelo leito do rio) ----
+    #   Cada hub/isolada conecta-se à malha PAIS existente pela sua cidade de
+    #   origem, seguindo o rio. É o que garante que nenhum hub fica solto:
+    #   toda comunidade tem um caminho até a rede (spoke → hub → cidade PAIS).
+    pcoords = pais_coords or {n: (d['lat'], d['lon'])
+                              for n, d in G.nodes(data=True)}
+    tem_thalweg = (G_rivers is not None and cand_snap is not None
+                   and pais_snap is not None)
+    for _, row in df_propostas[df_propostas['Tipo_No']
+                               .isin(['hub', 'direto'])].iterrows():
+        nome = row['Cidade_Candidata']
+        origem = row['Parent']
+        if origem not in pcoords:
+            continue
+        cx, cy = coords[nome]
+        o_lat, o_lon = pcoords[origem]
+        linha = None
+        if tem_thalweg and nome in cand_snap and origem in pais_snap:
+            linha = fluvial_path_between(
+                G_rivers, cand_snap[nome], (float(row['Lat']), float(row['Lon'])),
+                pais_snap[origem], (o_lat, o_lon))
+        if linha:
+            ax.plot([p[0] for p in linha], [p[1] for p in linha],
+                    color=COR_ACESSO_RIO, linewidth=1.3, linestyle=':',
+                    alpha=0.80, zorder=4, solid_capstyle='round')
         else:
-            cor, estilo = COR_PAPEL_HS['terminal'], '-'
-        ax.plot([cx, px], [cy, py], color=cor, linewidth=1.5,
-                linestyle=estilo, alpha=0.90, zorder=5,
-                solid_capstyle='round')
+            ax.plot([cx, o_lon], [cy, o_lat], color=COR_ACESSO_RIO,
+                    linewidth=1.3, linestyle=':', alpha=0.80, zorder=4,
+                    solid_capstyle='round')
 
     # ---- 2. Pontos (pequenos, codificados por papel) ----
     estilo_pontos = {
         'direto':   dict(s=16, edgecolors='none',  lw=0.0, alpha=0.85, z=7),
         'terminal': dict(s=22, edgecolors='none',  lw=0.0, alpha=0.95, z=8),
-        'gateway':  dict(s=42, edgecolors='white', lw=0.9, alpha=0.95, z=8),
         'hub':      dict(s=64, edgecolors='white', lw=1.2, alpha=0.98, z=9),
     }
     for tipo, st_p in estilo_pontos.items():
@@ -988,9 +1016,8 @@ def plot_hub_spoke(
                    edgecolors=st_p['edgecolors'], linewidths=st_p['lw'],
                    alpha=st_p['alpha'], zorder=st_p['z'])
 
-    # rótulos: hubs e gateways (com nº de filhos diretos)
-    for _, row in df_propostas[df_propostas['Tipo_No']
-                                .isin(['hub', 'gateway'])].iterrows():
+    # rótulos: hubs (com nº de spokes)
+    for _, row in df_propostas[df_propostas['Tipo_No'] == 'hub'].iterrows():
         nome = row['Cidade_Candidata']
         ax.annotate(f"{nome[:16]} (+{int(row['N_Filhos'])})",
                     coords[nome],
@@ -1003,92 +1030,70 @@ def plot_hub_spoke(
 
     # ---- 3. Legenda ----
     leg_topologia = [
-        mlines.Line2D([], [], marker='o', linestyle='', markersize=5,
-                      markerfacecolor=COR_PAPEL_HS['direto'],
-                      markeredgecolor='none',
-                      label='Direto — ligado ao rio pelo próprio acesso'),
-        mlines.Line2D([], [], marker='o', linestyle='', markersize=7,
-                      markerfacecolor=COR_PAPEL_HS['gateway'],
-                      markeredgecolor='white', markeredgewidth=0.8,
-                      label='Gateway — próxima do rio com cadeia pendurada'),
         mlines.Line2D([], [], marker='o', linestyle='', markersize=9,
                       markerfacecolor=COR_PAPEL_HS['hub'],
                       markeredgecolor='white', markeredgewidth=1.0,
-                      label='Hub — distante que concentra vizinhas'),
+                      label='Hub — concentra as comunidades vizinhas'),
         mlines.Line2D([], [], marker='o', linestyle='', markersize=6,
                       markerfacecolor=COR_PAPEL_HS['terminal'],
                       markeredgecolor='none',
-                      label='Terminal — ponta da cadeia'),
+                      label='Spoke — comunidade ligada a um hub'),
+        mlines.Line2D([], [], marker='o', linestyle='', markersize=5,
+                      markerfacecolor=COR_PAPEL_HS['direto'],
+                      markeredgecolor='none',
+                      label='Isolada — sem hub no alcance, liga ao rio'),
         mlines.Line2D([], [], color=COR_PAPEL_HS['terminal'], linewidth=1.8,
                       linestyle='-',
-                      label='Ligação nó→nó (sempre o vizinho mais próximo)'),
-        mlines.Line2D([], [], color=COR_PAPEL_HS['gateway'], linewidth=1.8,
-                      linestyle='--',
-                      label='Entrada no rio via gateway'),
+                      label='Ligação spoke → hub (maior atração)'),
+        mlines.Line2D([], [], color=COR_ACESSO_RIO, linewidth=1.8,
+                      linestyle=':',
+                      label='Ligação hub → cidade PAIS (pelo rio)'),
     ]
     ax.legend(handles=leg_topologia, loc='lower left', fontsize=8.5,
               framealpha=0.92, facecolor='#0a150e', labelcolor='white',
-              title='Árvore de conexões', title_fontsize=9.5)
+              title='Topologia hub-and-spoke', title_fontsize=9.5)
 
     # ---- 4. Caixa de estatísticas ----
     vc = df_propostas['Tipo_No'].value_counts()
-    liga_rio = df_propostas['Parent'] == 'RIO'
-    km_links = df_propostas.loc[~liga_rio, 'Dist_Conexao_km'].sum()
-    km_rio   = df_propostas.loc[liga_rio, 'Dist_Conexao_km'].sum()
-    prof_max = int(df_propostas['Profundidade'].max())
+    liga_malha = df_propostas['Tipo_No'].isin(['hub', 'direto'])
+    km_spoke = df_propostas.loc[df_propostas['Tipo_No'] == 'terminal',
+                                'Dist_Conexao_km'].sum()
+    km_malha = df_propostas.loc[liga_malha, 'Dist_Conexao_km'].sum()
 
-    # descendentes totais por nó (para "maiores árvores")
-    children = {}
-    for _, r in links_df.iterrows():
-        children.setdefault(r['Parent'], []).append(r['Cidade_Candidata'])
-
-    def _desc(nome, memo={}):
-        if nome in memo:
-            return memo[nome]
-        total = sum(1 + _desc(c, memo) for c in children.get(nome, []))
-        memo[nome] = total
-        return total
-
-    raizes = df_propostas[liga_rio & (df_propostas['N_Filhos'] > 0)]
-    arvores = sorted(
-        ((r['Cidade_Candidata'], _desc(r['Cidade_Candidata']))
-         for _, r in raizes.iterrows()),
-        key=lambda x: -x[1],
-    )
-
-    linhas_arv = []
-    for nome, nd in arvores[:8]:
-        pap = papel.get(nome, '?')
-        linhas_arv.append(f"  {nome[:22]:<22} ({pap[:7]})  +{nd}")
+    hubs_df = df_propostas[df_propostas['Tipo_No'] == 'hub']
+    arvores = sorted(((r['Cidade_Candidata'], int(r['N_Filhos']))
+                      for _, r in hubs_df.iterrows()), key=lambda x: -x[1])
+    linhas_arv = [f"  {nome[:24]:<24} {nd:>2} spokes"
+                  for nome, nd in arvores[:8]]
     if not linhas_arv:
-        linhas_arv = ['  (nenhuma árvore com ≥ 2 nós)']
+        linhas_arv = ['  (nenhum hub com spokes)']
 
     txt = (
-        f"ÁRVORE DE CONEXÕES\n"
+        f"TOPOLOGIA HUB-AND-SPOKE\n"
         f"──────────────────────────────────────\n"
-        f"Candidatas conectadas:    {len(df_propostas):>3}  (100%)\n"
-        f"  Diretos (rio):          {vc.get('direto', 0):>3}\n"
-        f"  Gateways:               {vc.get('gateway', 0):>3}\n"
-        f"  Hubs:                   {vc.get('hub', 0):>3}\n"
-        f"  Terminais:              {vc.get('terminal', 0):>3}\n"
+        f"Comunidades conectadas:   {len(df_propostas):>3}  (100%)\n"
+        f"  Hubs (ligam à malha):   {vc.get('hub', 0):>3}\n"
+        f"  Spokes (ligam a hub):   {vc.get('terminal', 0):>3}\n"
+        f"  Isoladas (só à malha):  {vc.get('direto', 0):>3}\n"
         f"\n"
-        f"Grupos (árvores ≥ 2 nós):  {len(arvores):>3}\n"
-        f"Profundidade máxima:       {prof_max:>3} níveis\n"
-        f"Ligações nó→nó:       {km_links:>8.1f} km\n"
-        f"Acessos diretos rio:  {km_rio:>8.1f} km\n"
+        f"Ligadas à malha PAIS:      {int(liga_malha.sum()):>3}\n"
+        f"Cabo spoke→hub:       {km_spoke:>8.1f} km\n"
+        f"Cabo hub→PAIS (rio):  {km_malha:>8.1f} km\n"
+        f"Cabo TOTAL:           {km_spoke + km_malha:>8.1f} km\n"
         f"\n"
-        f"MAIORES ÁRVORES (raiz · descendentes)\n"
+        f"MAIORES HUBS (nº de spokes)\n"
         f"──────────────────────────────────────\n"
         + '\n'.join(linhas_arv)
     )
-    ax.text(0.99, 0.99, txt, transform=ax.transAxes, fontsize=8.5,
-            color='white', va='top', ha='right', family='monospace',
-            bbox=dict(boxstyle='round,pad=0.6', facecolor='#0a150e',
-                      edgecolor='#1e7a5a', linewidth=1.2, alpha=0.95))
+    if mostrar_caixa:
+        ax.text(0.99, 0.99, txt, transform=ax.transAxes, fontsize=8.5,
+                color='white', va='top', ha='right', family='monospace',
+                bbox=dict(boxstyle='round,pad=0.6', facecolor='#0a150e',
+                          edgecolor='#1e7a5a', linewidth=1.2, alpha=0.95))
 
     _estilo_eixos(ax,
-        'Árvore de conexões hub-and-spoke das propostas de expansão',
-        'Comunidades próximas ligam-se ao rio; as distantes, ao vizinho de maior atração gravitacional · 100% conectadas',
+        'Topologia hub-and-spoke das propostas de expansão',
+        'Cada comunidade liga-se ao hub de maior atração gravitacional; os hubs se ligam à malha PAIS pelo rio · 100% conectadas',
     )
     plt.tight_layout()
     plt.savefig(output_path, dpi=150, bbox_inches='tight',

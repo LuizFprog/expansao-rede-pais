@@ -374,6 +374,31 @@ def fluvial_path_pais_pair(
     return [(lo_a, la_a)] + river_path + [(lo_b, la_b)]
 
 
+def fluvial_path_between(
+    G_rivers: nx.Graph,
+    snap_a: tuple,
+    coord_a: tuple,
+    snap_b: tuple,
+    coord_b: tuple,
+) -> Optional[list]:
+    """
+    Caminho fluvial entre dois pontos já ancorados ao rio.
+      snap_a/snap_b = (river_node_id, dist_km); coord_a/coord_b = (lat, lon).
+    Retorna [ (lon,lat) de A, …vértices de rio…, (lon,lat) de B ] ou None.
+    Útil para ligar uma candidata a uma localidade PAIS pelo leito do rio.
+    """
+    ra = snap_a[0]
+    rb = snap_b[0]
+    if ra is None or rb is None:
+        return None
+    river_path = fluvial_path_coords(G_rivers, ra, rb)
+    if river_path is None:
+        return None
+    la_a, lo_a = coord_a
+    la_b, lo_b = coord_b
+    return [(lo_a, la_a)] + river_path + [(lo_b, la_b)]
+
+
 def fluvial_path_pais_pair_node_ids(
     G_rivers: nx.Graph,
     snap_map: dict,

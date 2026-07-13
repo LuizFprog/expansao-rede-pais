@@ -16,9 +16,8 @@ OUT_PDF  = ROOT / "short_paper.pdf"
 OUT_DOCX = ROOT / "short_paper.docx"
 OUTPUTS  = ROOT / "outputs"
 
-TITULO = ("Planejamento da Expansão da Rede de Fibra Óptica Subfluvial na "
-          "Amazônia Utilizando Grafos e Modelos Gravitacionais: o Caso do "
-          "Programa PAIS")
+TITULO = ("Um Framework de Apoio à Expansão da Rede de Backhaul Subfluvial "
+          "na Amazônia Baseado em Dados Geoespaciais e Modelos Gravitacionais")
 AUTOR  = "Luiz Filipe Albuquerque Gomes"
 ORIENT = "Orientador: Prof. Dr. Danilo Ricardo Barbosa de Araújo"
 INST   = "Universidade Federal Rural de Pernambuco (UFRPE)"
@@ -65,27 +64,43 @@ KEYWORDS = ("Subfluvial backhaul, Amazon, geospatial analysis, gravity "
 CONTENT = [
     ('h1', "I. INTRODUÇÃO"),
     ('body',
-     "A região amazônica concentra uma das maiores carências de "
-     "conectividade digital do Brasil, em razão de características "
-     "geográficas como a densa floresta e as grandes distâncias, que "
-     "dificultam a instalação de redes terrestres convencionais [1]. Para "
-     "enfrentar esse cenário, o Programa Amazônia Integrada e Sustentável "
-     "(PAIS) propõe levar fibra óptica à região aproveitando o leito dos "
-     "rios, estratégia conhecida como backhaul subfluvial, na qual o cabo de "
-     "transporte é instalado submerso ao longo do fundo dos rios [2]. Em seu "
-     "planejamento atual, o programa prevê cerca de 10,9 mil quilômetros de "
-     "cabos conectando 64 localidades, ainda em grande parte em fase de "
-     "implantação [3]."),
+     "A conectividade digital tornou-se um vetor de inclusão social e de "
+     "desenvolvimento econômico, mas na região amazônica ela ainda esbarra em "
+     "barreiras que aprofundam a exclusão digital de suas populações. A densa "
+     "floresta, as grandes distâncias e a dispersão das comunidades ao longo "
+     "dos rios encarecem a instalação de redes terrestres convencionais, com "
+     "frequência inviáveis; as soluções por satélite, por sua vez, esbarram "
+     "em capacidade limitada, latência alta e custo elevado por usuário, o "
+     "que restringe seu uso como backhaul de larga escala [1]. Diante disso, "
+     "o Programa Amazônia Integrada e Sustentável (PAIS) propõe levar fibra "
+     "óptica à região aproveitando o leito dos rios, estratégia conhecida "
+     "como backhaul subfluvial, na qual o cabo de transporte é instalado "
+     "submerso ao longo do fundo dos rios [2]. Em seu planejamento atual, o "
+     "programa prevê cerca de 10,9 mil quilômetros de cabos conectando 64 "
+     "localidades, ainda em grande parte em fase de implantação [3]."),
     ('body',
-     "Apesar do avanço, o planejamento atual contempla um conjunto limitado "
-     "de localidades, deixando de fora diversas comunidades ribeirinhas. "
-     "Este trabalho investiga se o alcance previsto é suficiente ou se há "
-     "comunidades viáveis fora da cobertura, e propõe uma expansão apoiada em "
-     "técnicas de análise geoespacial. A rede hidrográfica é representada "
-     "como um grafo, sobre o qual se calculam distâncias fluviais reais; um "
-     "classificador prioriza as comunidades candidatas; e um "
-     "pós-processamento em topologia hub-and-spoke, orientado por um modelo "
-     "gravitacional, organiza as conexões."),
+     "Apesar do avanço, o planejamento atual do PAIS contempla um conjunto "
+     "limitado de localidades e não dispõe de métodos sistemáticos para "
+     "avaliar como a rede pode ser estendida às comunidades ribeirinhas que "
+     "hoje ficam de fora. A decisão de onde e como expandir permanece, em boa "
+     "parte, manual. Técnicas de análise geoespacial, de planejamento "
+     "automatizado e de priorização de localidades, já consolidadas em outros "
+     "domínios de infraestrutura, ainda são pouco exploradas no contexto do "
+     "backhaul subfluvial amazônico. É essa lacuna que este trabalho busca "
+     "preencher."),
+    ('body',
+     "Este trabalho propõe um framework de apoio à expansão do PAIS que, a "
+     "partir de bases públicas de rios, cidades e populações, identifica "
+     "comunidades viáveis fora da cobertura atual e organiza sua conexão à "
+     "rede existente. As principais contribuições são: (i) a construção de um "
+     "grafo da rede hidrográfica amazônica; (ii) a estimativa de distâncias "
+     "fluviais reais entre localidades, e não em linha reta; (iii) a "
+     "identificação automática das comunidades candidatas à expansão; (iv) o "
+     "uso de um modelo gravitacional para organizar as conexões em uma "
+     "topologia hub-and-spoke; e (v) uma ferramenta de visualização "
+     "cartográfica dos resultados. Toda a implementação é aberta e "
+     "reprodutível, com o código disponível em "
+     "github.com/LuizFprog/expansao-rede-pais."),
 
     ('h1', "II. FUNDAMENTAÇÃO E TRABALHOS RELACIONADOS"),
     ('body',
@@ -113,26 +128,55 @@ CONTENT = [
      "subfluvial do PAIS combinando distâncias fluviais reais, priorização "
      "por aprendizado de máquina e organização hub-and-spoke, lacuna que este "
      "trabalho busca preencher."),
+    ('tab', ("tabela_trabalhos_relacionados.png",
+             "Tabela I. Comparação com trabalhos relacionados. Este trabalho é "
+             "o único que modela a rede fluvial e planeja a expansão.")),
 
     ('h1', "III. METODOLOGIA"),
     ('body',
-     "A metodologia utiliza quatro bases de dados públicas: a topologia do "
-     "PAIS, obtida do Plano Estratégico de Redes de Transporte de "
-     "Telecomunicações (PERT), do Ministério das Comunicações [3]; a "
-     "hidrografia e as cidades do Natural Earth; as povoações do GeoNames nos "
-     "nove estados da Amazônia Legal; e os limites estaduais do IBGE. A rede "
-     "de rios é representada como um grafo ponderado, com cerca de 19 mil "
-     "pontos, no qual o peso de cada aresta é a distância real entre pontos "
-     "vizinhos do rio. Cada localidade é ancorada ao ponto de rio mais "
-     "próximo, e o algoritmo de Dijkstra fornece a distância fluvial entre "
-     "quaisquer duas localidades."),
+     "O framework organiza-se em etapas encadeadas, resumidas na Fig. 1: "
+     "integração das bases de dados, construção do grafo fluvial, "
+     "identificação das comunidades candidatas, pontuação e priorização, e "
+     "organização em uma topologia hub-and-spoke. Cada etapa é detalhada a "
+     "seguir e foi implementada em scripts abertos, o que torna o processo "
+     "auditável e reprodutível."),
+    ('fig', ("fig_metodologia.png",
+             "Fig. 1. Etapas do framework de apoio à expansão.")),
     ('body',
-     "Para identificar as comunidades candidatas, combinam-se as cidades do "
-     "Natural Earth (com pelo menos 25 mil habitantes) e as povoações do "
-     "GeoNames (com pelo menos 5 mil), excluindo-se as já atendidas pelo PAIS "
-     "ou muito próximas dele. Descartam-se ainda as propostas com distância "
-     "fluvial superior a 600 km ou que dupliquem mais de 30% de um trecho "
-     "existente. Cada comunidade é classificada por viabilidade segundo a "
+     "O framework integra quatro bases de dados públicas: a topologia do PAIS, "
+     "obtida do Plano Estratégico de Redes de Transporte de Telecomunicações "
+     "(PERT), do Ministério das Comunicações [3]; a hidrografia e as cidades "
+     "do Natural Earth; as povoações do GeoNames nos nove estados da Amazônia "
+     "Legal; e os limites estaduais do IBGE. As camadas geográficas são "
+     "baixadas e recortadas para a Amazônia Legal por um script automatizado, "
+     "que uniformiza as projeções e produz as bases de trabalho. As cidades do "
+     "Natural Earth e as povoações do GeoNames são então unificadas em um "
+     "único conjunto de localidades, removendo-se as duplicatas que aparecem "
+     "nas duas fontes a menos de 10 km uma da outra."),
+    ('body',
+     "A rede de rios é representada como um grafo ponderado, com cerca de 19 "
+     "mil pontos, no qual os vértices são as coordenadas da hidrografia e o "
+     "peso de cada aresta é a distância real entre pontos vizinhos do rio. "
+     "Como as bases não compartilham vértices nas confluências, um passo de "
+     "pós-processamento conecta os componentes próximos, a até 15 km, por "
+     "busca de vizinhos mais próximos, tornando o grafo navegável de uma "
+     "sub-bacia à outra. Cada localidade é ancorada ao ponto de rio mais "
+     "próximo e o algoritmo de Dijkstra fornece a distância fluvial real entre "
+     "quaisquer duas localidades, em vez da distância em linha reta."),
+    ('body',
+     "Para identificar as comunidades candidatas, o conjunto unificado de "
+     "localidades é filtrado: mantêm-se as cidades do Natural Earth com pelo "
+     "menos 25 mil habitantes e as povoações do GeoNames com pelo menos 5 mil, "
+     "excluindo-se as já atendidas pelo PAIS ou a menos de 30 km dele. "
+     "Descartam-se ainda as propostas com distância fluvial superior a 600 km "
+     "ou que dupliquem mais de 30% de um trecho de cabo existente. Esses "
+     "limiares refletem o papel de cada filtro: o piso de 5 mil habitantes "
+     "inclui os povoados ribeirinhos relevantes e mantém população positiva, "
+     "necessária ao modelo gravitacional; a distância de 30 km separa as "
+     "comunidades já no raio de atendimento; o teto de 600 km corresponde ao "
+     "alcance realista de um lançamento de cabo; e o limite de 30% de "
+     "sobreposição evita propor a duplicação de um trecho existente. Cada "
+     "comunidade remanescente é classificada por viabilidade segundo a "
      "distância ao rio (viável, intermediária, difícil ou inviável) e recebe "
      "uma pontuação de expansão que combina população, proximidade do rio e "
      "distância fluvial."),
@@ -141,29 +185,44 @@ CONTENT = [
      "de prioridade de cada candidata, definido pelos quartis da pontuação de "
      "expansão, a partir de oito variáveis da própria comunidade e da cidade "
      "de origem, avaliado por validação cruzada. Por fim, as comunidades são "
-     "organizadas em uma árvore de conexões enraizada no rio: a distância "
-     "decide se um nó liga diretamente ao rio ou a um vizinho já conectado, e "
-     "a atração gravitacional, dada pelo produto das populações dividido pelo "
-     "quadrado da distância, decide a qual vizinho ligar, fazendo as "
-     "comunidades maiores emergirem como concentradores (hubs)."),
+     "organizadas em uma topologia hub-and-spoke definida pelo modelo "
+     "gravitacional. Cada comunidade liga-se ao hub de maior atração, dada "
+     "pelo produto das populações dividido pelo quadrado da distância; quando "
+     "nenhum hub está dentro do alcance adotado, de 150 km, que equilibra a "
+     "concentração em hubs e o comprimento das ligações, a própria comunidade "
+     "torna-se um hub e conecta-se à malha PAIS pela sua cidade de origem, "
+     "seguindo o leito do rio. Processadas da mais populosa para a menos populosa, as "
+     "comunidades de maior massa estabelecem-se como hubs e as menores "
+     "gravitam para elas, refletindo a importância regional. Todos os "
+     "resultados são exibidos em mapas georreferenciados, gerados "
+     "automaticamente, que traçam os cabos sobre o curso real dos rios."),
 
     ('h1', "IV. RESULTADOS E DISCUSSÃO"),
     ('body',
-     "Os trechos do PAIS, traçados sobre o curso real dos rios, acompanham os "
-     "grandes rios da bacia, como o Amazonas, o Solimões, o Madeira, o Negro "
-     "e o Tocantins, o que confirma a coerência geográfica do traçado "
-     "planejado e serve de ponto de partida para a expansão."),
+     "O grafo da rede hidrográfica reúne cerca de 19 mil pontos. Como as bases "
+     "públicas não unem os rios nas confluências, o grafo bruto surge "
+     "fragmentado em dezenas de sub-bacias; a reconexão dos trechos próximos o "
+     "consolida em um componente navegável com mais de 13 mil pontos, sobre o "
+     "qual são calculadas as distâncias fluviais. Sobre esse grafo, os trechos "
+     "do PAIS, traçados pelo curso real dos rios, acompanham os grandes eixos "
+     "da bacia, como o Amazonas, o Solimões, o Madeira, o Negro e o Tocantins, "
+     "o que confirma a coerência geográfica do traçado planejado e serve de "
+     "ponto de partida para a expansão."),
     ('body',
-     "Os filtros resultaram em 75 comunidades candidatas à expansão, todas "
-     "fora da cobertura atual do PAIS (Fig. 1). A maior parte, 64 das 75, "
-     "provém do GeoNames, o que evidencia o foco em pequenas povoações "
-     "ribeirinhas. Dezenove são viáveis, a menos de 5 km de um rio navegável; "
-     "entre as de maior prioridade estão Marabá, Itaituba e Tucuruí, no Pará, "
+     "A integração reuniu 83 cidades do Natural Earth e 503 povoações do "
+     "GeoNames; após a unificação e a remoção das localidades já atendidas ou "
+     "muito próximas do PAIS, restaram 502, das quais os filtros de distância "
+     "fluvial e de sobreposição selecionaram 75 comunidades candidatas à "
+     "expansão, todas fora da cobertura atual do PAIS (Fig. 2). A maior parte, "
+     "64 das 75, provém do GeoNames, o que evidencia o foco em pequenas "
+     "povoações ribeirinhas. Dezenove são viáveis, a menos de 5 km de um rio "
+     "navegável; entre as de maior prioridade estão Marabá, Itaituba e "
+     "Tucuruí, no Pará, "
      "e Guajará-Mirim, em Rondônia. Três candidatas situam-se fora do Brasil, "
      "na tríplice fronteira amazônica, como Iquitos, no Peru, e Riberalta, na "
      "Bolívia."),
     ('fig', ("fig_comunidades.png",
-             "Fig. 1. Comunidades candidatas à expansão. Preenchimento indica "
+             "Fig. 2. Comunidades candidatas à expansão. Preenchimento indica "
              "a infovia atendente; borda indica a viabilidade.")),
     ('body',
      "O classificador atingiu 60% de acurácia e 0,59 de F1 macro em validação "
@@ -174,27 +233,83 @@ CONTENT = [
      "distância ao rio é a variável mais influente, com cerca de 40% da "
      "importância."),
     ('body',
-     "A árvore de conexões (Fig. 2) liga 50 das 75 comunidades diretamente ao "
-     "rio; as demais conectam-se ao vizinho de maior atração gravitacional, "
-     "fazendo emergir 10 comunidades como concentradores (hubs) e três como "
-     "portas de entrada no rio. Como as comunidades de maior população "
-     "exercem mais atração, elas tendem a assumir o papel de concentradores, "
-     "resultando em uma topologia hub-and-spoke compacta na qual todas as "
-     "candidatas ficam conectadas à rede existente."),
+     "A topologia hub-and-spoke (Fig. 3) conecta as 75 comunidades à rede "
+     "existente. Quatorze emergem como hubs e concentram 56 outras como "
+     "spokes; as cinco restantes, sem nenhum hub dentro do alcance de 150 km, "
+     "ligam-se à malha por conta própria. Cada hub alcança a rede PAIS pelo "
+     "leito do rio, a partir da localidade do programa mais próxima. Assim, "
+     "apenas 19 comunidades precisam de um enlace fluvial próprio até a rede, "
+     "contra as 75 que o fariam sem agregação, o que concentra os lançamentos "
+     "subfluviais, mais custosos, em poucos pontos: os spokes exigem apenas "
+     "ligações curtas até o hub, cerca de 4.600 km no total, enquanto os "
+     "enlaces fluviais dos hubs somam cerca de 6.700 km. Como a atração cresce "
+     "com a população, as comunidades maiores assumem o papel de "
+     "concentradores: Araguatins reúne dez spokes, Tucuruí oito, e Ariquemes e "
+     "Ji-Paraná seis cada, formando aglomerados regionais coerentes no sudeste "
+     "do Pará, em Rondônia e no Amapá."),
     ('fig', ("fig_arvore_conexoes.png",
-             "Fig. 2. Rede de conexões proposta. Comunidades distantes "
-             "ligam-se ao vizinho de maior atração gravitacional.")),
-    ('gap',
-     "A completar: discussão dos resultados e ameaças à validade (universo de "
-     "candidatas sob os filtros adotados; parâmetros não calibrados; "
-     "imprecisão das bases de população)."),
+             "Fig. 3. Topologia hub-and-spoke proposta. Cada comunidade liga-se "
+             "ao hub de maior atração gravitacional; só os hubs se ligam ao "
+             "rio.")),
+    ('body',
+     "A topologia proposta mostra que a expansão pode ser feita de forma "
+     "concentrada: agregar as comunidades em torno de poucos hubs reduz de 75 "
+     "para 19 os enlaces fluviais próprios necessários até a rede, o que tende "
+     "a diminuir o custo e o número de intervenções na calha dos rios. A "
+     "predominância de pequenas povoações do GeoNames entre as candidatas "
+     "reforça que a lacuna de conectividade se concentra em comunidades "
+     "ribeirinhas de menor porte, com frequência ausentes do planejamento "
+     "oficial. Todos esses resultados, do grafo dos rios às propostas de "
+     "conexão, são exportados como mapas georreferenciados que traçam os cabos "
+     "sobre o leito real dos rios, o que constitui uma ferramenta reutilizável "
+     "para inspecionar e comunicar as propostas ao gestor público."),
+    ('body',
+     "A robustez da priorização foi avaliada variando os pesos do Score de "
+     "Expansão e comparando o ranking resultante ao ranking original pela "
+     "correlação de Spearman (Fig. 4). Sob variações moderadas dos pesos, a "
+     "concordância permanece alta, entre 0,84 e 0,95, e de 14 a 17 das 19 "
+     "comunidades viáveis mantêm-se entre as prioritárias. O ranking só se "
+     "altera de forma expressiva quando um único fator é usado isoladamente, "
+     "sobretudo a distância fluvial, cujo peso é o menor. Isso indica que a "
+     "priorização reflete a combinação dos fatores e não é um artefato dos "
+     "valores específicos adotados."),
+    ('fig', ("fig_sensibilidade.png",
+             "Fig. 4. Sensibilidade da priorização aos pesos do Score. "
+             "Variações moderadas preservam o ranking; pesos concentrados em "
+             "um único fator o alteram.")),
+    ('body',
+     "O modelo está sujeito a limitações que delimitam o alcance das "
+     "conclusões. O universo de candidatas depende dos filtros adotados, "
+     "sobretudo do piso de cinco mil habitantes, que exclui as menores "
+     "povoações e pode subestimar a demanda. Os parâmetros, como o alcance "
+     "máximo entre spoke e hub e os pesos da pontuação de expansão, foram "
+     "definidos por julgamento e não calibrados empiricamente, e valores "
+     "diferentes alteram o número de hubs e a ordem de prioridade. As "
+     "distâncias fluviais derivam de uma base hidrográfica de escala "
+     "continental, que representa apenas os maiores rios e introduz imprecisão "
+     "nas comunidades distantes desses cursos. Por fim, os dados de população "
+     "das bases abertas nem sempre estão atualizados, o que afeta tanto a "
+     "atração gravitacional quanto a pontuação de expansão."),
 
     ('h1', "V. CONCLUSÃO"),
-    ('gap',
-     "A completar: síntese dos resultados, contribuição do framework como "
-     "instrumento de apoio ao planejamento da expansão do PAIS e trabalhos "
-     "futuros (ampliar a base de comunidades, incorporar custo e relevo, "
-     "validar em campo)."),
+    ('body',
+     "Este trabalho verificou que o planejamento atual do PAIS deixa fora um "
+     "conjunto expressivo de comunidades ribeirinhas e apresentou um método "
+     "para orientar sua incorporação. A partir de bases públicas, foram "
+     "identificadas 75 comunidades viáveis fora da cobertura, priorizadas por "
+     "um classificador e organizadas em uma topologia hub-and-spoke definida "
+     "por um modelo gravitacional, que concentra a expansão em 14 hubs "
+     "regionais e reduz de 75 para 19 os pontos de acesso ao rio. O resultado "
+     "é um instrumento reprodutível de apoio ao planejamento, capaz de indicar "
+     "onde e como estender a rede utilizando menos infraestrutura."),
+    ('body',
+     "Uma análise de sensibilidade confirmou que a priorização é robusta à "
+     "escolha dos pesos da pontuação de expansão, o que reforça a confiança "
+     "nas comunidades apontadas como prioritárias. Como trabalhos futuros, "
+     "pretende-se ampliar a base de comunidades além do piso populacional "
+     "adotado, incorporar variáveis de custo e de relevo às ligações "
+     "propostas, calibrar empiricamente os parâmetros do modelo e validar as "
+     "rotas sugeridas junto aos órgãos responsáveis pelo programa."),
 ]
 
 # Referências IEEE, na ORDEM DE APARIÇÃO no texto ([1]..[13]).
@@ -277,7 +392,7 @@ def render_pdf(path):
         'cap': ParagraphStyle('c', fontName='Times-Roman', fontSize=8.5,
             leading=10, alignment=TA_CENTER, spaceBefore=2, spaceAfter=6),
         'ref': ParagraphStyle('rf', fontName='Times-Roman', fontSize=8,
-            leading=9.5, alignment=TA_JUSTIFY, spaceAfter=2,
+            leading=9.2, alignment=TA_JUSTIFY, spaceAfter=1,
             leftIndent=12, firstLineIndent=-12),
     }
 
@@ -291,13 +406,14 @@ def render_pdf(path):
     first = PageTemplate(id='first', frames=[band, c1a, c2a])
     rest  = PageTemplate(id='rest', frames=[c1, c2])
 
-    def col_img(fn):
+    def col_img(fn, escala=0.93):
         fp = OUTPUTS / 'artigo' / fn
         if not fp.exists():
             return None
         ir = ImageReader(str(fp)); iw, ih = ir.getSize()
-        w = COL; h = w * ih / iw
-        return Image(str(fp), width=w, height=h)
+        w = COL * escala; h = w * ih / iw
+        im = Image(str(fp), width=w, height=h); im.hAlign = 'CENTER'
+        return im
 
     story = [NextPageTemplate('rest')]
     story += [Paragraph(TITULO, S['titulo']),
@@ -317,7 +433,7 @@ def render_pdf(path):
             story.append(Paragraph(payload, S['body']))
         elif kind == 'gap':
             story.append(Paragraph("[ " + payload + " ]", S['gap']))
-        elif kind == 'fig':
+        elif kind in ('fig', 'tab'):
             fn, cap = payload
             img = col_img(fn)
             if img is not None:
@@ -417,7 +533,7 @@ def render_docx(path):
         elif kind == 'gap':
             p = para("[ " + payload + " ]", size=9, sa=3)
             for r in p.runs: r.italic = True
-        elif kind == 'fig':
+        elif kind in ('fig', 'tab'):
             fn, cap = payload
             fp = OUTPUTS / 'artigo' / fn
             if fp.exists():

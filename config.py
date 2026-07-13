@@ -19,6 +19,12 @@ MIN_OVERLAP_PCT_LIMITE = 30
 MIN_POP_NE             = 25000   # Natural Earth: cidades médias/grandes
 MIN_POP_GEONAMES       = 5000    # GeoNames: comunidades menores (filtra ruído)
 
+# --- Topologia hub-and-spoke ---
+# Alcance máximo de uma ligação spoke→hub. Dentro dele a atração
+# gravitacional escolhe o hub; fora dele a comunidade vira um hub e liga
+# ao rio. Alcance maior concentra mais em hubs, mas alonga as ligações.
+ALCANCE_HUB_KM         = 150
+
 # --- Caminhos de saída ---
 OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "outputs")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
