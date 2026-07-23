@@ -6,17 +6,25 @@ Fontes:
      https://geoftp.ibge.gov.br/organizacao_do_territorio/malhas_territoriais/...
   2. Natural Earth Rivers 10m (hidrografia)
      https://naciscdn.org/naturalearth/10m/physical/ne_10m_rivers_lake_centerlines.zip
+  3. Natural Earth Populated Places 10m (cidades)
+     https://naciscdn.org/naturalearth/10m/cultural/ne_10m_populated_places.zip
+  4. GeoNames Brasil (povoações pequenas)
+     https://download.geonames.org/export/dump/BR.zip
 
 Filtros aplicados:
-  - Estados → Amazônia Legal (AC, AM, AP, MA, MT, PA, RO, RR, TO — Lei 12.651/2012)
-  - Rios    → bbox amazônica + scalerank <= 6 (descarta riachos)
-  - Bacia   → dissolve dos 9 estados da Amazônia Legal em polígono único
+  - Estados   → Amazônia Legal (AC, AM, AP, MA, MT, PA, RO, RR, TO — Lei 12.651/2012)
+  - Rios      → bbox amazônica + scalerank <= 9 (descarta riachos)
+  - Cidades   → bbox amazônica + Brasil e países vizinhos
+  - Povoações → bbox amazônica + feature_class P (populated places)
+  - Bacia     → dissolve dos 9 estados da Amazônia Legal em polígono único
 
 Saídas (sobrescreve se existir) em data/shapes/:
-  - uf_2022.shp          → limites estaduais da Amazônia Legal
-  - hidrografia.shp      → rios principais da bacia
-  - bacia_amazonica.shp  → contorno da Amazônia Legal (dissolve)
-  - README.md            → registro das fontes e versões
+  - uf_2022.shp               → limites estaduais da Amazônia Legal
+  - hidrografia.shp           → rios principais da bacia
+  - cidades.shp               → cidades (Natural Earth) na bbox amazônica
+  - geonames_br_amazonia.csv  → povoações pequenas (GeoNames)
+  - bacia_amazonica.shp       → contorno da Amazônia Legal (dissolve)
+  - README.md                 → registro das fontes e versões
 
 Uso:
   python scripts/download_basemap.py
@@ -293,34 +301,42 @@ def escrever_readme():
     readme = SHAPES_DIR / "README.md"
     txt = """# data/shapes/ — basemap geográfico
 
-Arquivos gerados por `scripts/download_basemap.py`. **Não editar manualmente.**
+Arquivos gerados por `scripts/download_basemap.py` e versionados no repositório
+para permitir a reprodução do experimento sem depender de downloads externos.
+**Não editar manualmente** — são sobrescritos ao regenerar.
 
 ## Conteúdo
 
 | Arquivo | Conteúdo | Fonte |
 |---|---|---|
 | `uf_2022.shp` | Limites dos 9 estados da Amazônia Legal | IBGE — Malhas Territoriais 2022 |
-| `hidrografia.shp` | Rios principais da bacia amazônica (scalerank ≤ 6) | Natural Earth 10m |
+| `hidrografia.shp` | Rios principais da bacia amazônica (scalerank ≤ 9) | Natural Earth 10m |
+| `cidades.shp` | Cidades na bbox amazônica (Brasil e países vizinhos) | Natural Earth 10m |
+| `geonames_br_amazonia.csv` | Povoações pequenas (P.PPL*) na bbox amazônica | GeoNames Brasil |
 | `bacia_amazonica.shp` | Contorno da Amazônia Legal (dissolve dos estados) | derivado de `uf_2022.shp` |
 
 ## Como regenerar
+
+Os arquivos já vêm versionados; rode o comando abaixo apenas para atualizá-los
+a partir das fontes originais.
 
 ```bash
 python scripts/download_basemap.py
 ```
 
-O cache de zips fica em `_cache/` e pode ser apagado sem efeitos colaterais (o
-script rebaixará).
+O cache de zips fica em `_cache/` (fora do versionamento) e pode ser apagado sem
+efeitos colaterais (o script rebaixará).
 
 ## Definições
 
 **Amazônia Legal** (Lei 12.651/2012, art. 3º, II): AC, AM, AP, MA, MT, PA, RO, RR, TO.
 
-**Bounding box** de recorte para rios: `(-75°, -12°, -44°, 6°)` em WGS84.
+**Bounding box** de recorte: `(-75°, -12°, -44°, 6°)` em WGS84.
 
 **Scalerank** do Natural Earth: 0 = maior rio do mundo, ~10 = riachos.
-Mantemos `<= 6`, o que inclui Amazonas, Negro, Madeira, Purus, Juruá, Branco,
-Tapajós, Xingu, Tocantins e principais afluentes.
+Mantemos `<= 9`, o que inclui Amazonas, Negro, Madeira, Purus, Juruá, Branco,
+Tapajós, Xingu, Tocantins e afluentes médios necessários ao cálculo de
+distância fluvial.
 """
     readme.write_text(txt, encoding="utf-8")
     print(f"\n[README] -> {readme}")
