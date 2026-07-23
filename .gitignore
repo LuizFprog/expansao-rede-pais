@@ -17,16 +17,24 @@ articles/
 # Saídas geradas pelo pipeline (regeneráveis com `python main.py`)
 outputs/
 
-# Bases geográficas (regeneráveis com `python scripts/download_basemap.py`)
-data/shapes/*
-!data/shapes/README.md
+# Bases geográficas — shapefiles versionados para reprodução direta do
+# experimento; só o cache de zips baixados (grande, regenerável) fica de fora.
+data/shapes/_cache/
 
-# Dashboard, apresentações e snapshots gerados em docs/
-docs/
+# docs/ — apenas o dashboard interativo vai ao repositório; apresentações,
+# relatórios de sprint e snapshots ficam apenas locais.
+docs/*
+!docs/pais_dashboard.html
 
 # Documentos gerados na raiz (short paper, artigo)
 /*.pdf
 /*.docx
+
+# Ferramentas de geração do artigo — mantidas apenas localmente. O repositório
+# guarda só o essencial à reprodução do experimento (não o preparo do paper).
+scripts/build_short_paper.py
+scripts/build_overleaf.py
+scripts/build_figuras_artigo.py
 
 # Sistema operacional
 .DS_Store

@@ -166,19 +166,18 @@ COR_TIER = {
     'BAIXO': '#dc2626',
 }
 
-# Sprint 7 rev.3: cores da árvore de conexões hub-and-spoke
-#   Papéis emergem da árvore (Prim enraizado no rio, 100% conectadas):
+# Cores da topologia hub-and-spoke gravitacional (100% conectadas à malha PAIS)
 COR_PAPEL = {
-    'direto':   '#8fa89a',  # ligado direto ao rio, sem filhos
-    'gateway':  '#22d3ee',  # próxima do rio com cadeia pendurada
-    'hub':      '#fbbf24',  # distante com filhos (hub local)
-    'terminal': '#f97316',  # ponta de cadeia (liga a outro nó)
+    'hub':      '#fbbf24',  # concentra vizinhas e liga-se à malha PAIS pelo rio
+    'direto':   '#8fa89a',  # isolada: sem hub no alcance, liga-se sozinha à malha
+    'terminal': '#f97316',  # spoke: liga-se a um hub
+    'gateway':  '#22d3ee',  # (não usado no modelo atual)
 }
 PAPEL_DESC = {
-    'direto':   'liga-se diretamente ao rio pelo próprio acesso',
-    'gateway':  'próxima do rio que serve de porta de entrada para uma cadeia',
-    'hub':      'distante que concentra as vizinhas e repassa o tráfego',
-    'terminal': 'ponta da cadeia — liga ao nó mais próximo',
+    'hub':      'concentra as vizinhas e liga-se à malha PAIS pelo rio',
+    'direto':   'sem hub no alcance, liga-se sozinha à malha PAIS',
+    'terminal': 'liga-se ao hub de maior atração gravitacional (spoke)',
+    'gateway':  '(não usado)',
 }
 
 
@@ -244,53 +243,35 @@ def popup_expansao(row, infovia: str, cor_via: str, cor_viab: str,
         gravidade = float(row.get('Gravidade_Conexao', 0) or 0)
         n_filhos  = int(row.get('N_Filhos', 0) or 0)
         prof      = int(row.get('Profundidade', 0) or 0)
-        liga_rio  = (parent == 'RIO')
-
         filhos_txt = ''
         if filhos_diretos:
             lista = ', '.join(_esc(f) for f in filhos_diretos[:6])
             extra = f" (+{len(filhos_diretos) - 6})" if len(filhos_diretos) > 6 else ''
-            filhos_txt = f"<br>Filhos diretos: <b>{lista}{extra}</b>."
+            filhos_txt = f"<br>Spokes ligados: <b>{lista}{extra}</b>."
 
         cor_p = COR_PAPEL.get(tipo_no, '#6b7280')
 
-        if tipo_no == 'direto':
-            bloco_hs = f"""
-      <div style="margin: 6px 0; padding: 8px 10px; background: #f0fdf4;
-                  border-left: 4px solid #22c55e; font-size: 11px;
-                  border-radius: 3px;">
-        <b style="color: #15803d; font-size: 11.5px;">ÁRVORE · CONEXÃO DIRETA</b>
-        <p style="margin: 4px 0 0 0; color: #4b5563; font-size: 11px;">
-          Liga-se diretamente ao rio pelo próprio acesso
-          ({dist_con:.1f} km) — nenhum vizinho conectado estava mais perto.
-        </p>
-      </div>"""
-        elif tipo_no == 'gateway':
-            bloco_hs = f"""
-      <div style="margin: 6px 0; padding: 8px 10px; background: #ecfeff;
-                  border-left: 4px solid {cor_p}; font-size: 11px;
-                  border-radius: 3px;">
-        <b style="color: #0e7490; font-size: 11.5px;">ÁRVORE · GATEWAY (porta de entrada no rio)</b>
-        <p style="margin: 4px 0 0 0; color: #4b5563; font-size: 11px;">
-          Comunidade próxima do rio ({snap_km:.1f} km) por onde uma cadeia
-          de comunidades distantes alcança a rede subfluvial.
-          Recebe <b>{n_filhos}</b> ligação(ões) direta(s).{filhos_txt}
-        </p>
-      </div>"""
-        elif tipo_no == 'hub':
-            uplink = (f"Sobe à rede pelo próprio acesso ao rio "
-                      f"({dist_con:.0f} km)."
-                      if liga_rio else
-                      f"Sobe à rede via <b>{_esc(parent)}</b> "
-                      f"({dist_con:.0f} km — nível {prof} da árvore).")
+        if tipo_no == 'hub':
             bloco_hs = f"""
       <div style="margin: 6px 0; padding: 8px 10px; background: #fefce8;
                   border-left: 4px solid {cor_p}; font-size: 11px;
                   border-radius: 3px;">
-        <b style="color: #a16207; font-size: 11.5px;">ÁRVORE · HUB LOCAL (distante do rio)</b>
+        <b style="color: #a16207; font-size: 11.5px;">HUB · concentrador regional</b>
         <p style="margin: 4px 0 0 0; color: #4b5563; font-size: 11px;">
-          Concentra <b>{n_filhos}</b> vizinha(s) e repassa o tráfego.
-          {uplink}{filhos_txt}
+          Concentra <b>{n_filhos}</b> comunidade(s) vizinha(s) e conecta-se à
+          malha PAIS por <b>{_esc(parent)}</b>, seguindo o leito do rio
+          ({dist_con:.0f} km).{filhos_txt}
+        </p>
+      </div>"""
+        elif tipo_no == 'direto':
+            bloco_hs = f"""
+      <div style="margin: 6px 0; padding: 8px 10px; background: #f0fdf4;
+                  border-left: 4px solid #22c55e; font-size: 11px;
+                  border-radius: 3px;">
+        <b style="color: #15803d; font-size: 11.5px;">ISOLADA · liga-se sozinha à malha</b>
+        <p style="margin: 4px 0 0 0; color: #4b5563; font-size: 11px;">
+          Sem nenhum hub dentro do alcance, conecta-se diretamente à malha
+          PAIS por <b>{_esc(parent)}</b>, pelo leito do rio ({dist_con:.0f} km).
         </p>
       </div>"""
         elif tipo_no == 'terminal':
@@ -298,24 +279,20 @@ def popup_expansao(row, infovia: str, cor_via: str, cor_viab: str,
       <div style="margin: 6px 0; padding: 8px 10px; background: #fff7ed;
                   border-left: 4px solid {cor_p}; font-size: 11px;
                   border-radius: 3px;">
-        <b style="color: {cor_p}; font-size: 11.5px;">ÁRVORE · TERMINAL (ponta da cadeia)</b>
+        <b style="color: {cor_p}; font-size: 11.5px;">SPOKE · ligada a um hub</b>
         <table style="width:100%; font-size: 11px; margin-top: 4px;">
           <tr>
-            <td style="color: #6b7280;">Liga-se ao nó:</td>
+            <td style="color: #6b7280;">Liga-se ao hub:</td>
             <td style="text-align:right;"><b>{_esc(parent)}</b></td></tr>
           <tr>
             <td style="color: #6b7280;">Distância da ligação:</td>
-            <td style="text-align:right;"><b>{dist_con:.1f} km</b>
-                (vs. {snap_km:.0f} km até o rio)</td></tr>
-          <tr>
-            <td style="color: #6b7280;">Nível na árvore:</td>
-            <td style="text-align:right;"><b>{prof}</b></td></tr>
+            <td style="text-align:right;"><b>{dist_con:.1f} km</b></td></tr>
           <tr>
             <td style="color: #6b7280;">Atração gravitacional:</td>
             <td style="text-align:right;"><b>{gravidade:,.0f}</b></td></tr>
         </table>
         <p style="margin: 4px 0 0 0; color: #6b7280; font-size: 10.5px; font-style: italic;">
-          Ir ao vizinho é mais curto que ir ao rio por conta própria.
+          Ligada ao hub de maior atração dentro do alcance.
         </p>
       </div>"""
 
@@ -434,43 +411,38 @@ def gerar_ui_colapsavel() -> str:
     else:
         bloco_ia = ''
 
-    # Sprint 7 rev.3 — bloco da árvore hub-and-spoke no painel "Sobre"
+    # bloco da topologia hub-and-spoke no painel "Sobre"
     hs = _ler_hub_spoke_stats()
     if hs:
+        n_malha = hs['n_hubs'] + hs['n_diretos']
         bloco_hs = f"""
   <div class="sep"></div>
-  <h4 style="margin-top: 4px;">ÁRVORE HUB-AND-SPOKE · SPRINT 7 (rev. 3)</h4>
+  <h4 style="margin-top: 4px;">TOPOLOGIA HUB-AND-SPOKE (gravitacional)</h4>
   <p style="margin: 4px 0; font-size: 11px; line-height: 1.45; color: #d1d5db;">
-    Árvore de conexões enraizada no rio (algoritmo de Prim):
-    <b>todas as {hs['n_candidatas']} candidatas terminam conectadas</b>.
-    Cada nó liga ao vizinho mais próximo já conectado OU ao rio pelo
-    próprio acesso — o que for menor. Papéis emergem da árvore:
-    <b>diretos</b> (ligados ao rio), <b>gateways</b> (próximas do rio com
-    cadeia pendurada), <b>hubs</b> (distantes que concentram vizinhas) e
-    <b>terminais</b> (pontas de cadeia).
+    <b>Todas as {hs['n_candidatas']} comunidades ficam conectadas à malha
+    PAIS</b>. Cada comunidade liga-se ao <b>hub de maior atração
+    gravitacional</b> (população × população / distância²) dentro do
+    alcance; os hubs, e as isoladas sem hub por perto, conectam-se à rede
+    existente pela cidade PAIS mais próxima, seguindo o leito do rio.
   </p>
   <table style="font-size: 11px; width: 100%; margin-top: 6px;">
     <tr><td style="color: #9ca3af;">Conectadas:</td>
         <td><b style="color: #22c55e;">{hs['n_candidatas']} (100%)</b></td></tr>
-    <tr><td style="color: #9ca3af;">Diretos (ligados ao rio):</td>
-        <td><b>{hs['n_diretos']}</b></td></tr>
-    <tr><td style="color: #9ca3af;">Gateways:</td>
-        <td><b style="color: #22d3ee;">{hs['n_gateways']}</b></td></tr>
-    <tr><td style="color: #9ca3af;">Hubs:</td>
+    <tr><td style="color: #9ca3af;">Hubs (concentram vizinhas):</td>
         <td><b style="color: #fbbf24;">{hs['n_hubs']}</b></td></tr>
-    <tr><td style="color: #9ca3af;">Terminais:</td>
+    <tr><td style="color: #9ca3af;">Spokes (ligados a um hub):</td>
         <td><b style="color: #f97316;">{hs['n_terminais']}</b></td></tr>
-    <tr><td style="color: #9ca3af;">Grupos (árvores ≥ 2 nós):</td>
-        <td><b>{hs['n_arvores']}</b></td></tr>
-    <tr><td style="color: #9ca3af;">Profundidade máxima:</td>
-        <td><b>{hs['profundidade_max']}</b> níveis</td></tr>
-    <tr><td style="color: #9ca3af;">Ligações nó→nó:</td>
+    <tr><td style="color: #9ca3af;">Isoladas (só à malha):</td>
+        <td><b>{hs['n_diretos']}</b></td></tr>
+    <tr><td style="color: #9ca3af;">Acessos à malha PAIS:</td>
+        <td><b style="color: #6bb6d6;">{n_malha}</b></td></tr>
+    <tr><td style="color: #9ca3af;">Cabo spoke→hub:</td>
         <td><b>{hs['km_links_terrestres']:.0f} km</b></td></tr>
-    <tr><td style="color: #9ca3af;">Acessos diretos ao rio:</td>
+    <tr><td style="color: #9ca3af;">Cabo hub→PAIS (rio):</td>
         <td><b>{hs['km_acessos_rio']:.0f} km</b></td></tr>
   </table>
   <p style="margin: 6px 0 0 0; font-size: 10.5px; color: #9ca3af; font-style: italic;">
-    Ative a camada <b>"Árvore Hub-and-Spoke"</b> no controle de camadas
+    Ative a camada <b>"Hub-and-Spoke"</b> no controle de camadas
     (canto sup. direito) para ver as ligações no mapa.
   </p>
 """
@@ -582,23 +554,18 @@ def gerar_ui_colapsavel() -> str:
 
   <div class="sep"></div>
 
-  <h4 style="margin-top: 4px;">ÁRVORE HUB-AND-SPOKE (rev. 3)</h4>
-  <div class="row"><span class="chip" style="background:#f97316;"></span> Ligação nó→nó (sempre o vizinho mais próximo)</div>
-  <div class="row"><span class="chip" style="background:#22d3ee;"></span> Entrada no rio via gateway (tracejada)</div>
+  <h4 style="margin-top: 4px;">TOPOLOGIA HUB-AND-SPOKE</h4>
+  <div class="row"><span class="chip" style="background:#f97316;"></span> Ligação spoke → hub</div>
+  <div class="row"><span class="chip" style="background:#6bb6d6;"></span> Acesso do hub à malha PAIS (tracejada)</div>
   <div class="row" style="margin-top: 4px;">
     <span style="display:inline-block; width:14px; height:14px; border-radius:50%;
                   border:2px solid #fbbf24; margin-right:8px; flex-shrink:0;"></span>
-    Hub (anel dourado — distante que concentra vizinhas)
-  </div>
-  <div class="row">
-    <span style="display:inline-block; width:14px; height:14px; border-radius:50%;
-                  border:2px solid #22d3ee; margin-right:8px; flex-shrink:0;"></span>
-    Gateway (anel ciano — próxima do rio com cadeia pendurada)
+    Hub (anel dourado — concentra as vizinhas)
   </div>
   <div class="row">
     <span style="display:inline-block; width:10px; height:10px; border-radius:50%;
                   background:#9ca3af; margin-right:8px; margin-left:2px; flex-shrink:0;"></span>
-    Diretos e terminais — sem anel (papel no popup)
+    Spokes e isoladas — sem anel (papel no popup)
   </div>
 
   <div class="sep"></div>
@@ -622,7 +589,7 @@ def gerar_ui_colapsavel() -> str:
   <p style="margin: 4px 0; font-size: 11px;">
     <b>Autor:</b> Luiz Filipe Albuquerque Gomes<br>
     <b>Orientador:</b> Prof. Dr. Danilo R. B. de Araújo · UFRPE<br>
-    <b>Versão:</b> Sprint 7 — IA (Random Forest) + Hub-and-Spoke gravitacional
+    <b>Modelo:</b> classificador Random Forest + topologia hub-and-spoke gravitacional
   </p>
   <p style="margin: 8px 0 4px 0; font-size: 10.5px; color: #9ca3af; font-style: italic;">
     Dados: PAIS (MCom), Natural Earth, GeoNames, IBGE.
@@ -754,10 +721,10 @@ def build_dashboard():
     else:
         df_prop = pd.read_csv(csv)
 
-        # Sprint 7 rev.3: pré-computa os filhos diretos de cada nó da árvore
-        filhos_map = {}   # {nome_pai: [filho1, filho2, ...]}
-        if 'Parent' in df_prop.columns:
-            for _, r in df_prop[df_prop['Parent'] != 'RIO'].iterrows():
+        # pré-computa os spokes ligados a cada hub
+        filhos_map = {}   # {nome_hub: [spoke1, spoke2, ...]}
+        if 'Tipo_No' in df_prop.columns:
+            for _, r in df_prop[df_prop['Tipo_No'] == 'terminal'].iterrows():
                 filhos_map.setdefault(r['Parent'], []).append(
                     r['Cidade_Candidata'])
 
@@ -825,8 +792,7 @@ def build_dashboard():
                     popup=folium.Popup(popup_html, max_width=420),
                 ).add_to(layer)
 
-                # marcador = cor da viabilidade
-                # halo dourado = hub; halo ciano = gateway (rev.3)
+                # marcador = cor da viabilidade; halo dourado destaca os hubs
                 radius = 4 + min(8, math.log10(max(pop, 100)) - 2) * 3
                 tipo_no_row = row.get('Tipo_No')
                 if tipo_no_row == 'hub':
@@ -834,15 +800,6 @@ def build_dashboard():
                         location=[lat_c, lon_c],
                         radius=radius + 3,
                         color='#fbbf24',
-                        fill=False,
-                        weight=2.5,
-                        opacity=0.95,
-                    ).add_to(layer)
-                elif tipo_no_row == 'gateway':
-                    folium.CircleMarker(
-                        location=[lat_c, lon_c],
-                        radius=radius + 3,
-                        color='#22d3ee',
                         fill=False,
                         weight=2.5,
                         opacity=0.95,
@@ -861,79 +818,75 @@ def build_dashboard():
             layer.add_to(m)
             print(f"  + {infovia}: {len(sub)} propostas ({n_viavel} viáveis)")
 
-    # ----- 5.5. Camada Árvore Hub-and-Spoke (Sprint 7 rev.3) -----
+    # ----- 5.5. Camada Hub-and-Spoke gravitacional -----
     if df_prop is not None and 'Tipo_No' in df_prop.columns:
         coords_all = {row['Cidade_Candidata']: (float(row['Lat']),
                                                   float(row['Lon']))
                       for _, row in df_prop.iterrows()}
-        papel_all = {row['Cidade_Candidata']: row['Tipo_No']
-                     for _, row in df_prop.iterrows()}
-        links_df = df_prop[df_prop['Parent'] != 'RIO']
-        n_gw_dash  = int((df_prop['Tipo_No'] == 'gateway').sum())
-        n_hub_dash = int((df_prop['Tipo_No'] == 'hub').sum())
+        n_hub_dash   = int((df_prop['Tipo_No'] == 'hub').sum())
+        n_spoke_dash = int((df_prop['Tipo_No'] == 'terminal').sum())
+        n_malha_dash = int(df_prop['Tipo_No'].isin(['hub', 'direto']).sum())
 
-        titulo_hs = (f"◆ Árvore Hub-and-Spoke "
-                     f"({len(links_df)} ligações · {n_hub_dash} hubs · "
-                     f"{n_gw_dash} gateways)")
+        titulo_hs = (f"◆ Hub-and-Spoke ({n_hub_dash} hubs · "
+                     f"{n_spoke_dash} spokes · {n_malha_dash} na malha)")
         layer_hs = folium.FeatureGroup(name=titulo_hs, show=False)
 
-        for _, no in links_df.iterrows():
-            pai = no['Parent']
-            if pai not in coords_all:
+        for _, no in df_prop.iterrows():
+            tipo = no.get('Tipo_No')
+            if not isinstance(tipo, str):
                 continue
-            pai_lat, pai_lon = coords_all[pai]
+            pai = no['Parent']
             dist_con  = float(no.get('Dist_Conexao_km', 0) or 0)
             gravidade = float(no.get('Gravidade_Conexao', 0) or 0)
-            snap_no   = float(no.get('Snap_Rio_km', 0) or 0)
-            prof      = int(no.get('Profundidade', 0) or 0)
+            no_lat, no_lon = float(no['Lat']), float(no['Lon'])
 
-            # entrada no rio via gateway = ciano tracejado; nó→nó = laranja
-            if papel_all.get(pai) == 'gateway':
-                cor, dash = COR_PAPEL['gateway'], '8, 5'
-                rotulo = 'ENTRADA NO RIO VIA GATEWAY'
-            else:
-                cor, dash = COR_PAPEL['terminal'], None
-                rotulo = 'LIGAÇÃO NÓ→NÓ'
+            if tipo == 'terminal':          # spoke -> hub (laranja)
+                if pai not in coords_all:
+                    continue
+                pai_lat, pai_lon = coords_all[pai]
+                cor, dash, rotulo = COR_PAPEL['terminal'], None, 'SPOKE → HUB'
+                grav_row = (f"<tr><td style='color:#6b7280;'>Atração "
+                            f"gravitacional:</td><td><b>{gravidade:,.0f}</b>"
+                            f"</td></tr>")
+            else:                            # hub/isolada -> cidade PAIS (azul)
+                if pai not in pais_coords:
+                    continue
+                pai_lat, pai_lon = pais_coords[pai]
+                cor, dash, rotulo = '#6bb6d6', '8, 5', 'ACESSO À MALHA PAIS'
+                grav_row = ''
 
-            tooltip_l = (f"{pai} → {no['Cidade_Candidata']} "
-                         f"({dist_con:.1f} km · nível {prof})")
+            tooltip_l = (f"{no['Cidade_Candidata']} → {pai} "
+                         f"({dist_con:.0f} km)")
             popup_l = f"""
-            <div style="font-family: 'Segoe UI', Arial; min-width: 250px; color: #1f2937;">
+            <div style="font-family: 'Segoe UI', Arial; min-width: 240px; color: #1f2937;">
               <div style="background: {cor}; color: #1f2937; padding: 8px 12px;
                           margin: -10px -10px 8px -10px; border-radius: 4px 4px 0 0;">
                 <b style="font-size: 12.5px;">{rotulo}</b>
               </div>
               <p style="margin: 4px 0; font-size: 11.5px;">
-                De: <b>{_esc(no['Cidade_Candidata'])}</b>
-                ({_esc(no['Tipo_No'])})<br>
-                Para: <b>{_esc(pai)}</b> ({_esc(papel_all.get(pai, '?'))})
+                De: <b>{_esc(no['Cidade_Candidata'])}</b> ({_esc(tipo)})<br>
+                Para: <b>{_esc(pai)}</b>
               </p>
               <table style="width:100%; font-size: 11px;">
                 <tr><td style="color:#6b7280;">Comprimento:</td>
                     <td><b>{dist_con:.1f} km</b></td></tr>
-                <tr><td style="color:#6b7280;">Snap do nó ao rio:</td>
-                    <td>{snap_no:.0f} km (a ligação é mais curta)</td></tr>
-                <tr><td style="color:#6b7280;">Nível na árvore:</td>
-                    <td><b>{prof}</b></td></tr>
-                <tr><td style="color:#6b7280;">Gravidade:</td>
-                    <td><b>{gravidade:,.0f}</b></td></tr>
+                {grav_row}
               </table>
             </div>
             """
             kwargs = dict(
-                locations=[(float(no['Lat']), float(no['Lon'])),
-                           (pai_lat, pai_lon)],
+                locations=[(no_lat, no_lon), (pai_lat, pai_lon)],
                 color=cor, weight=3.0, opacity=0.85,
                 tooltip=tooltip_l,
-                popup=folium.Popup(popup_l, max_width=330),
+                popup=folium.Popup(popup_l, max_width=320),
             )
             if dash:
                 kwargs['dash_array'] = dash
             folium.PolyLine(**kwargs).add_to(layer_hs)
 
         layer_hs.add_to(m)
-        print(f"  + Árvore hub-and-spoke: {len(links_df)} ligações nó→nó · "
-              f"{n_hub_dash} hubs · {n_gw_dash} gateways")
+        print(f"  + Hub-and-spoke: {n_spoke_dash} spokes→hub · "
+              f"{n_malha_dash} acessos à malha PAIS")
 
     # ----- 6. LayerControl COLAPSADO -----
     folium.LayerControl(collapsed=True, position='topright').add_to(m)

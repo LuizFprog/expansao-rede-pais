@@ -65,9 +65,6 @@ visualization/
   ia_charts.py           # gráficos do classificador
 scripts/
   build_dashboard.py     # dashboard interativo (Folium)
-  build_figuras_artigo.py# figuras e tabelas limpas para o artigo
-  build_short_paper.py   # short paper em formato IEEE (PDF e DOCX)
-  build_overleaf.py      # pacote LaTeX/IEEEtran para o Overleaf
   download_basemap.py    # download das bases geográficas
 main.py                  # orquestra o pipeline
 ```
