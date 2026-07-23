@@ -35,7 +35,14 @@ Requer Python 3.10+.
 
 ```bash
 pip install -r requirements.txt
-python scripts/download_basemap.py   # baixa os shapefiles de base (Natural Earth)
+```
+
+As bases geográficas (shapefiles) já vêm versionadas no repositório, então não é
+preciso baixar nada para rodar. O comando abaixo é **opcional**, apenas para
+atualizar as bases a partir das fontes originais (IBGE, Natural Earth, GeoNames):
+
+```bash
+python scripts/download_basemap.py   # opcional — atualiza os shapefiles de base
 ```
 
 ## Execução
