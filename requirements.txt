@@ -9,11 +9,8 @@ geopandas
 matplotlib
 joblib
 
+# Download das bases geográficas (scripts/download_basemap.py)
+certifi
+
 # Dashboard interativo (scripts/build_dashboard.py)
 folium
-
-# Geração de figuras e do short paper (scripts/build_*.py)
-Pillow
-reportlab
-python-docx
-pypdf

@@ -5,7 +5,7 @@ import networkx as nx
 import matplotlib.pyplot as plt
 import matplotlib.lines as mlines
 import matplotlib.patches as mpatches
-import matplotlib.cm as cm
+import matplotlib
 
 # Geopandas é opcional — usado apenas para desenhar fronteiras de estados,
 # rios e bacia amazônica. Se não estiver instalado, os mapas caem para o
@@ -789,7 +789,7 @@ def plot_communities(G: nx.Graph, partition: dict, pontes: list,
     """
     pos     = _pos(G)
     num_com = len(set(partition.values()))
-    cmap    = cm.get_cmap('tab10', num_com)
+    cmap    = matplotlib.colormaps['tab10'].resampled(num_com)
 
     fig, ax = plt.subplots(figsize=(26, 14))
     ax.set_facecolor('#1a3a2a')

@@ -31,6 +31,7 @@ Uso:
 """
 
 import os
+import ssl
 import sys
 import shutil
 import zipfile
@@ -39,6 +40,16 @@ from pathlib import Path
 
 import geopandas as gpd
 from shapely.ops import unary_union
+
+# Contexto SSL usando o pacote de certificados do certifi. Evita o erro
+# "CERTIFICATE_VERIFY_FAILED" comum em instalações Python que não têm os
+# certificados de CA do sistema (frequente no Windows/macOS), mantendo a
+# verificação de certificado ativa (mais seguro que desabilitá-la).
+try:
+    import certifi
+    _SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
+except Exception:  # certifi ausente: usa o armazenamento de CAs do sistema
+    _SSL_CONTEXT = ssl.create_default_context()
 
 ROOT = Path(__file__).resolve().parent.parent
 SHAPES_DIR = ROOT / "data" / "shapes"
@@ -105,7 +116,8 @@ def _download(url: str, dest: Path) -> None:
     print(f"  baixando {url}")
     print(f"        -> {dest}")
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=120) as resp, open(dest, "wb") as f:
+    with urllib.request.urlopen(req, timeout=120, context=_SSL_CONTEXT) as resp, \
+            open(dest, "wb") as f:
         shutil.copyfileobj(resp, f)
     print(f"  ok ({dest.stat().st_size / 1024:.0f} KB)")
 
