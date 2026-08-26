@@ -381,6 +381,29 @@ def _ler_hub_spoke_stats() -> dict | None:
         return None
 
 
+def _ler_objetivos() -> dict | None:
+    """Lê os objetivos da rede (PAIS e PAIS+expansão) do metadata da pipeline."""
+    meta_path = OUTPUTS / "pais_pipeline_metadata.json"
+    if not meta_path.exists():
+        return None
+    import json
+    try:
+        with open(meta_path, 'r', encoding='utf-8') as f:
+            meta = json.load(f)
+        exp = meta.get('objetivos_pais_expansao')
+        if not exp:
+            return None
+        return {'exp': exp, 'pais': meta.get('objetivos_pais', {})}
+    except Exception:
+        return None
+
+
+def _num_br(x: float, dec: int = 0) -> str:
+    """Formata número no padrão pt-BR (. milhar, , decimal)."""
+    s = f"{x:,.{dec}f}"
+    return s.replace(",", "§").replace(".", ",").replace("§", ".")
+
+
 def gerar_ui_colapsavel() -> str:
     """Retorna o HTML/CSS/JS para a UI flutuante e colapsável."""
     metricas = _ler_metricas_ia()
@@ -449,6 +472,43 @@ def gerar_ui_colapsavel() -> str:
     else:
         bloco_hs = ''
 
+    # card de destaque com os 4 objetivos da rede (sempre visível)
+    obj = _ler_objetivos()
+    if obj:
+        e = obj['exp']
+        p = obj['pais'] or {}
+        custo_bi = _num_br(e['custo'] / 1e9, 2)
+        imp_km   = _num_br(e['impacto_ambiental'], 0)
+        rob      = _num_br(e['robustez'], 4)
+        pop_mi   = _num_br(e['populacao_atendida'] / 1e6, 1)
+        sub_custo = (f"PAIS: R$ {_num_br(p['custo'] / 1e9, 2)} bi"
+                     if p.get('custo') else "&nbsp;")
+        sub_rob = (f"PAIS: {_num_br(p['robustez'], 4)}"
+                   if p.get('robustez') else "&nbsp;")
+        sub_pop = (f"+{_num_br((e['populacao_atendida'] - p['populacao_atendida']) / 1e6, 1)} mi vs PAIS"
+                   if p.get('populacao_atendida') else "&nbsp;")
+        bloco_card = f"""
+<div id="card-objetivos">
+  <div class="obj-title">OBJETIVOS DA REDE · PAIS + EXPANSÃO</div>
+  <div class="obj-row">
+    <div class="obj"><span class="obj-lab">Custo</span>
+        <span class="obj-val" style="color:#f59e0b;">R$ {custo_bi} bi</span>
+        <span class="obj-sub">{sub_custo}</span></div>
+    <div class="obj"><span class="obj-lab">Impacto amb.</span>
+        <span class="obj-val" style="color:#f59e0b;">{imp_km} km</span>
+        <span class="obj-sub">cabo novo</span></div>
+    <div class="obj"><span class="obj-lab">Robustez λ₂ norm.</span>
+        <span class="obj-val" style="color:#22c55e;">{rob}</span>
+        <span class="obj-sub">{sub_rob}</span></div>
+    <div class="obj"><span class="obj-lab">População</span>
+        <span class="obj-val" style="color:#22c55e;">{pop_mi} mi</span>
+        <span class="obj-sub">{sub_pop}</span></div>
+  </div>
+</div>
+"""
+    else:
+        bloco_card = ''
+
     template = r"""
 <style>
   /* Botão flutuante de legenda */
@@ -514,7 +574,39 @@ def gerar_ui_colapsavel() -> str:
   .leaflet-control-layers-expanded { padding: 10px !important; }
   .leaflet-control-layers label { color: #f9fafb !important; }
   .leaflet-control-layers-separator { border-color: #374151 !important; }
+
+  /* Card de objetivos — sempre visível, topo-centro */
+  #card-objetivos {
+    position: fixed; z-index: 1000; top: 12px; left: 50%;
+    transform: translateX(-50%);
+    background: #111827; color: #f9fafb;
+    border: 1px solid #374151; border-radius: 10px;
+    padding: 8px 16px 10px;
+    font-family: 'Segoe UI', Arial;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    max-width: 94vw;
+  }
+  #card-objetivos .obj-title {
+    font-size: 10.5px; font-weight: 700; color: #fbbf24;
+    letter-spacing: .05em; margin-bottom: 6px; text-align: center;
+  }
+  #card-objetivos .obj-row {
+    display: flex; gap: 20px; flex-wrap: wrap; justify-content: center;
+  }
+  #card-objetivos .obj { text-align: center; min-width: 92px; }
+  #card-objetivos .obj-lab {
+    display: block; font-size: 9.5px; color: #9ca3af;
+    text-transform: uppercase; letter-spacing: .03em;
+  }
+  #card-objetivos .obj-val {
+    display: block; font-size: 16px; font-weight: 700; margin-top: 1px;
+  }
+  #card-objetivos .obj-sub {
+    display: block; font-size: 9px; color: #6b7280; margin-top: 1px;
+  }
 </style>
+
+<!-- OBJ_CARD -->
 
 <button id="btn-legenda" class="ui-btn" onclick="togglePanel('legenda', this)">
   ⛕  Legenda
@@ -614,7 +706,9 @@ def gerar_ui_colapsavel() -> str:
   }
 </script>
 """
-    return template.replace('<!-- IA_BLOCK -->', bloco_ia + bloco_hs)
+    return (template
+            .replace('<!-- IA_BLOCK -->', bloco_ia + bloco_hs)
+            .replace('<!-- OBJ_CARD -->', bloco_card))
 
 
 # ---------------------------------------------------------------------------

@@ -25,6 +25,15 @@ MIN_POP_GEONAMES       = 5000    # GeoNames: comunidades menores (filtra ruído)
 # ao rio. Alcance maior concentra mais em hubs, mas alonga as ligações.
 ALCANCE_HUB_KM         = 150
 
+# --- Objetivos da rede (analysis/objectives.py) ---
+# PROVISÓRIO: valores ilustrativos, a validar com o orientador. Servem apenas
+# de ordem de grandeza para o framework; trocar aqui recalcula tudo.
+#   custo = ALPHA_CUSTO_KM · km_fibra + BETA_CUSTO_NO · nº_nós
+ALPHA_CUSTO_KM  = 50_000.0     # custo por km de cabo subfluvial (R$/km)
+BETA_CUSTO_NO   = 2_000_000.0  # custo por nó/POP (R$/nó)
+#   impacto = GAMMA_AMBIENTAL · km de cabo NOVO (expansão, terrestre + fluvial)
+GAMMA_AMBIENTAL = 1.0          # índice de impacto por km de cabo novo (proxy)
+
 # --- Caminhos de saída ---
 OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "outputs")
 os.makedirs(OUTPUT_DIR, exist_ok=True)

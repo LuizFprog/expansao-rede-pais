@@ -37,6 +37,7 @@ from analysis.ai_classifier import (
 from analysis.hub_spoke import (
     cluster_hub_spoke, hub_spoke_stats, print_hub_spoke_report,
 )
+from analysis import objectives
 from visualization import maps
 from visualization.ia_charts import (
     plot_feature_importance, plot_confusion_matrix, plot_cv_scores,
@@ -152,6 +153,18 @@ def main():
           f"Gravidade_Conexao, N_Filhos, Profundidade")
 
     # ------------------------------------------------------------------
+    # 6b. Objetivos da rede (custo, impacto, robustez, população)
+    # ------------------------------------------------------------------
+    print("\n" + "=" * 72)
+    print(" OBJETIVOS DA REDE (caracterização multiobjetivo)")
+    print("=" * 72)
+    rede_base = objectives.rede_avaliavel(G, None)             # PAIS atual
+    rede_exp  = objectives.rede_avaliavel(G, df_propostas_hs)  # PAIS + expansão
+    obj_pais  = objectives.caracterizar(rede_base)
+    obj_exp   = objectives.caracterizar(rede_exp)
+    objectives.print_objetivos_report(obj_pais, obj_exp)
+
+    # ------------------------------------------------------------------
     # 7. Visualizações geográficas
     # ------------------------------------------------------------------
     print("\n" + "=" * 72)
@@ -216,6 +229,8 @@ def main():
         'modelo_ia_n_amostras': metricas['n_amostras'],
         'modelo_ia_classes': metricas['classes'],
         'hub_spoke': hs_stats,
+        'objetivos_pais': obj_pais,
+        'objetivos_pais_expansao': obj_exp,
     }
     meta_path = config.output('pais_pipeline_metadata.json')
     with open(meta_path, 'w', encoding='utf-8') as f:
