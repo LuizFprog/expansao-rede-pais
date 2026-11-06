@@ -10,7 +10,8 @@ Histórico Sprint 5:
   - REMOVIDAS as 4 camadas GAE (Resiliência/Capacidade/Redundância/Cobertura)
     porque tratavam-se de atalhos topológicos no mesmo rio onde o PAIS já
     passa — duplicação, não expansão real.
-  - Tile dark (CartoDB dark_matter) — visual sóbrio e cinematográfico.
+  - Basemap escuro da Esri, sem chave de API (o CARTO passou a exigir chave);
+    satélite e OpenStreetMap como alternativas no controle de camadas.
   - Cores das infovias adaptadas para alta visibilidade em fundo escuro.
   - Todas as camadas começam DESLIGADAS — usuário escolhe o que ver.
   - Legenda em painel COLAPSÁVEL com botão toggle (canto inferior esquerdo).
@@ -720,13 +721,26 @@ def build_dashboard():
     print(" Dashboard interativo (Sprint 7 — DARK THEME + HUB-AND-SPOKE)")
     print("=" * 60)
 
-    # mapa base com tile DARK
+    # mapa base: basemaps sem chave de API (o CARTO passou a exigir chave)
     m = folium.Map(
         location=[-4.5, -60.0],
         zoom_start=5,
-        tiles='CartoDB dark_matter',
+        tiles=None,
         prefer_canvas=True,
     )
+    folium.TileLayer(
+        tiles='https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/'
+              'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+        attr='Tiles &copy; Esri, DeLorme, NAVTEQ', name='Mapa escuro (Esri)',
+        max_zoom=16,
+    ).add_to(m)
+    folium.TileLayer(
+        tiles='https://server.arcgisonline.com/ArcGIS/rest/services/'
+              'World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        attr='Tiles &copy; Esri, Maxar, Earthstar Geographics',
+        name='Satélite (Esri)', show=False,
+    ).add_to(m)
+    folium.TileLayer('OpenStreetMap', name='OpenStreetMap', show=False).add_to(m)
 
     # ----- 1. Camadas de contexto (todas começam desligadas) -----
     if (SHAPES / "uf_2022.shp").exists():
@@ -764,9 +778,9 @@ def build_dashboard():
 
     # ----- 3. Rede atual por status (3 camadas) — DESLIGADAS -----
     layers_status = {
-        'operacional':   folium.FeatureGroup(name='● Rede atual — Operacional',     show=False),
-        'implementacao': folium.FeatureGroup(name='● Rede atual — Implementação',   show=False),
-        'planejamento':  folium.FeatureGroup(name='● Rede atual — Planejamento',    show=False),
+        'operacional':   folium.FeatureGroup(name='● Rede atual — Operacional',     show=True),
+        'implementacao': folium.FeatureGroup(name='● Rede atual — Implementação',   show=True),
+        'planejamento':  folium.FeatureGroup(name='● Rede atual — Planejamento',    show=True),
     }
     for u, v, attrs in arestas_pais:
         status = attrs['status']
@@ -791,7 +805,7 @@ def build_dashboard():
         layer.add_to(m)
 
     # ----- 4. Localidades PAIS — DESLIGADAS -----
-    layer_nos = folium.FeatureGroup(name='◉ Localidades PAIS (64)', show=False)
+    layer_nos = folium.FeatureGroup(name='◉ Localidades PAIS (64)', show=True)
     for nome, d in nos_pais.items():
         is_hub = d['tipo'] == 'Hub_Regional'
         folium.CircleMarker(
@@ -923,7 +937,7 @@ def build_dashboard():
 
         titulo_hs = (f"◆ Hub-and-Spoke ({n_hub_dash} hubs · "
                      f"{n_spoke_dash} spokes · {n_malha_dash} na malha)")
-        layer_hs = folium.FeatureGroup(name=titulo_hs, show=False)
+        layer_hs = folium.FeatureGroup(name=titulo_hs, show=True)
 
         for _, no in df_prop.iterrows():
             tipo = no.get('Tipo_No')
