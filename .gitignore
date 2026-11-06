@@ -25,6 +25,7 @@ data/shapes/_cache/
 # relatórios de sprint e snapshots ficam apenas locais.
 docs/*
 !docs/pais_dashboard.html
+!docs/pais_pareto.html
 
 # Documentos gerados na raiz (short paper, artigo)
 /*.pdf

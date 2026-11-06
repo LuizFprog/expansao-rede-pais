@@ -19,6 +19,7 @@ def rede_avaliavel(G_pais, df_hs=None):
         d.setdefault('origem', 'pais')
     for _, d in G.nodes(data=True):
         d['pop'] = float(d.get('populacao_atendida', 0.0)) * 1000.0  # milhares -> hab.
+        d['papel'] = 'pais'
     if df_hs is None or len(df_hs) == 0:
         return G
     for _, r in df_hs.iterrows():
@@ -48,18 +49,28 @@ def impacto_ambiental(G):
     return config.GAMMA_AMBIENTAL * km_fibra(G, origem='expansao')
 
 
+def servida(G):
+    """Componente conexa que contém a malha PAIS: a rede que de fato atende
+    alguém. Nós e enlaces fora dela foram construídos, mas não servem."""
+    raiz = next((n for n, d in G.nodes(data=True) if d.get('papel') == 'pais'), None)
+    if raiz is None:
+        return G
+    return G.subgraph(nx.node_connected_component(G, raiz))
+
+
 def populacao_atendida(G):
-    """Soma da população (habitantes) atendida pela rede. Maximizar."""
-    return float(sum(d.get('pop', 0.0) for _, d in G.nodes(data=True)))
+    """Soma da população (habitantes) com caminho até a malha PAIS. Maximizar."""
+    return float(sum(d.get('pop', 0.0) for _, d in servida(G).nodes(data=True)))
 
 
 def robustez_algebrica_norm(G):
     """Robustez adotada: conectividade algébrica normalizada (lambda_2 do
-    Laplaciano normalizado, em [0, 2], robusta ao tamanho). Maximizar.
-    Zero se a rede for desconexa."""
-    if G.number_of_nodes() < 2 or not nx.is_connected(G):
+    Laplaciano normalizado, em [0, 2], robusta ao tamanho) da rede servida.
+    Maximizar."""
+    S = servida(G)
+    if S.number_of_nodes() < 2:
         return 0.0
-    return float(np.sort(nx.normalized_laplacian_spectrum(G))[1])
+    return float(np.sort(nx.normalized_laplacian_spectrum(S))[1])
 
 
 def robustez_algebrica(G):

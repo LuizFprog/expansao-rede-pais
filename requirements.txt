@@ -14,3 +14,4 @@ certifi
 
 # Dashboard interativo (scripts/build_dashboard.py)
 folium
+pymoo>=0.6.2

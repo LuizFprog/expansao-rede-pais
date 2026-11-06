@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Front de Pareto da expansão do PAIS</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+:root {
+  --bg: #0f1614; --painel: #16201c; --borda: #2a3832; --ink: #e4ece8; --muted: #9fb0a8;
+  --acento: #5cc3ad; --laranja: #f59e0b; --azul: #38bdf8; --vermelho: #ef4444; --roxo: #c084fc;
+  --font: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: Consolas, "Courier New", monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 16px; border-bottom: 1px solid var(--borda); background: var(--painel); }
+header h1 { font-size: 17px; margin: 0; }
+header .sub { color: var(--muted); font-size: 12.5px; }
+header .nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+button { background: #1f2b26; color: var(--ink); border: 1px solid var(--borda); border-radius: 6px; padding: 5px 10px; font-size: 12.5px; cursor: pointer; }
+button:hover { border-color: var(--acento); }
+button:focus-visible { outline: 2px solid var(--laranja); outline-offset: 1px; }
+main { display: grid; grid-template-columns: 470px 1fr; height: calc(100% - 52px); }
+aside { overflow-y: auto; border-right: 1px solid var(--borda); padding: 8px 10px 16px; display: flex; flex-direction: column; gap: 8px; }
+.grafico { background: var(--painel); border: 1px solid var(--borda); border-radius: 8px; height: 270px; flex: 0 0 270px; }
+.cartao { background: var(--painel); border: 1px solid var(--borda); border-radius: 8px; padding: 10px 12px; }
+.cartao h2 { font-size: 14px; margin: 0 0 8px; color: var(--acento); }
+.kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.kpi .l { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.kpi .v { font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kpi .d { color: var(--muted); font-size: 11.5px; }
+.lista { margin-top: 8px; max-height: 150px; overflow-y: auto; font-size: 12px; line-height: 1.5; border-top: 1px solid var(--borda); padding-top: 6px; }
+.lista b { color: var(--acento); }
+.lista .nao { color: var(--muted); }
+#mapa { height: 100%; width: 100%; background: #0f1614; }
+.legenda { position: absolute; z-index: 800; right: 12px; bottom: 24px; background: rgba(22,32,28,.92); border: 1px solid var(--borda); border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.6; }
+.legenda i { display: inline-block; width: 22px; height: 0; border-top: 3px solid; margin-right: 6px; vertical-align: middle; }
+.legenda .ponto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+.leaflet-container { font-family: var(--font); }
+.leaflet-tooltip { background: #16201c; color: var(--ink); border: 1px solid var(--borda); }
+.leaflet-tooltip-top:before { border-top-color: var(--borda); }
+.leaflet-control-attribution { background: rgba(22,32,28,.85) !important; color: var(--muted) !important; }
+.leaflet-control-attribution a { color: var(--acento) !important; }
+.mapa-wrap { position: relative; }
+@media (max-width: 900px) {
+  main { grid-template-columns: 1fr; grid-template-rows: auto 60vh; height: auto; }
+  aside { border-right: 0; border-bottom: 1px solid var(--borda); }
+  #mapa { height: 60vh; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="titulo">Front de Pareto da expansão do PAIS</h1>
+    <div class="sub" id="subtitulo"></div>
+  </div>
+  <div class="nav">
+    <button id="b-pais" title="Rede PAIS sem expansão">PAIS puro</button>
+    <button id="b-tcc" title="Solução hub-and-spoke do TCC">TCC</button>
+    <button id="b-mst" title="Árvore geradora mínima">MST</button>
+    <button id="b-ant" title="Topologia anterior (seta esquerda)">◀ anterior</button>
+    <button id="b-prox" title="Próxima topologia (seta direita)">próxima ▶</button>
+  </div>
+</header>
+<main>
+  <aside>
+    <div id="g1" class="grafico"></div>
+    <div id="g2" class="grafico"></div>
+    <div class="cartao">
+      <h2 id="c-rotulo">Selecione um ponto do front</h2>
+      <div class="kpis">
+        <div class="kpi"><div class="l">Custo total</div><div class="v" id="c-custo">–</div><div class="d" id="c-custo-d"></div></div>
+        <div class="kpi"><div class="l">Cabo novo (impacto)</div><div class="v" id="c-impacto">–</div><div class="d" id="c-impacto-d"></div></div>
+        <div class="kpi"><div class="l">População atendida</div><div class="v" id="c-pop">–</div><div class="d" id="c-pop-d"></div></div>
+        <div class="kpi"><div class="l">Robustez (λ₂ norm.)</div><div class="v" id="c-rob">–</div><div class="d" id="c-rob-d"></div></div>
+      </div>
+      <div class="lista" id="c-lista"></div>
+    </div>
+  </aside>
+  <div class="mapa-wrap">
+    <div id="mapa"></div>
+    <div class="legenda">
+      <div><i style="border-color:#e5e7eb"></i>rede PAIS atual</div>
+      <div><i style="border-color:#38bdf8; border-top-style:dashed"></i>acesso ao PAIS pelo rio</div>
+      <div><i style="border-color:#f59e0b"></i>enlace entre comunidades</div>
+      <div><span class="ponto" style="background:#f59e0b"></span>comunidade atendida</div>
+      <div><span class="ponto" style="background:transparent; border:1.5px solid #6b7280"></span>comunidade não atendida</div>
+    </div>
+  </div>
+</main>
+<script>
+/*__DADOS__*/
+(function () {
+  const S = DADOS.solucoes, E = DADOS.enlaces;
+  const cand = Object.fromEntries(DADOS.candidatas.map(c => [c.id, c]));
+  const refs = Object.fromEntries(S.filter(s => s.ref).map(s => [s.ref, s]));
+  const base = refs.pais, tcc = refs.tcc;
+  const fmt = (v, d = 0) => v.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const bi = v => 'R$ ' + fmt(v / 1e9, 2) + ' bi';
+  const mi = v => fmt(v / 1e6, 2) + ' mi hab.';
+  const pct = (v, r) => (r === 0 ? '' : (v >= r ? '+' : '') + fmt(100 * (v - r) / r, 1) + '%');
+  document.getElementById('titulo').textContent = DADOS.meta.titulo;
+  document.getElementById('subtitulo').textContent =
+    `${DADOS.meta.n_front} topologias não dominadas (${DADOS.meta.fonte}) + 3 referências · ` +
+    `${DADOS.meta.n_candidatas} comunidades candidatas · alcance ${DADOS.meta.alcance_km} km · gerado em ${DADOS.meta.gerado_em}. ` +
+    `Clique num ponto para ver a topologia no mapa.`;
+
+  // ---------- mapa ----------
+  const mapa = L.map('mapa', { preferCanvas: true, zoomControl: true }).setView([-4.5, -60], 5);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    { attribution: 'Tiles &copy; Esri, DeLorme, NAVTEQ', maxZoom: 16 }).addTo(mapa);
+  window.mapa = mapa;
+  setTimeout(() => mapa.invalidateSize(), 300);
+  window.addEventListener('resize', () => mapa.invalidateSize());
+  const camadaPais = L.layerGroup().addTo(mapa);
+  DADOS.pais.arestas.forEach(a => L.polyline(a.pts, { color: '#e5e7eb', weight: 2, opacity: 0.75 })
+    .bindTooltip(`${a.u} → ${a.v} · ${fmt(a.km)} km · ${a.status}`).addTo(camadaPais));
+  DADOS.pais.nos.forEach(n => L.circleMarker([n.lat, n.lon], {
+    radius: n.hub ? 5 : 3, color: '#111827', weight: 1, fillColor: n.hub ? '#f3f4f6' : '#9ca3af', fillOpacity: 0.95 })
+    .bindTooltip(`${n.id} (PAIS${n.hub ? ', hub' : ''}) · ${mi(n.pop)}`).addTo(camadaPais));
+  const camadaEnlaces = L.layerGroup().addTo(mapa);
+  const marcadores = {};
+  DADOS.candidatas.forEach(c => {
+    marcadores[c.id] = L.circleMarker([c.lat, c.lon], { radius: 4 + Math.log10(Math.max(c.pop, 1)) - 3 })
+      .bindTooltip(`${c.id} (${c.uf}) · ${fmt(c.pop)} hab. · origem PAIS: ${c.origem} · ${c.viab}`).addTo(mapa);
+  });
+  function estiloCand(servida) {
+    return servida ? { color: '#111827', weight: 1, fillColor: '#f59e0b', fillOpacity: 0.95 }
+                   : { color: '#6b7280', weight: 1.5, fillColor: '#6b7280', fillOpacity: 0.15 };
+  }
+
+  // ---------- gráficos ----------
+  const front = S.filter(s => !s.ref);
+  const maxImp = Math.max(...S.map(s => s.impacto), 1);
+  const tam = s => 7 + 16 * s.impacto / maxImp;
+  const estilosRef = { pais: ['square', '#f59e0b'], tcc: ['star', '#ef4444'], mst: ['diamond', '#38bdf8'] };
+  function traces(xf, yf, corf, corTitulo, escala) {
+    const t = [{
+      x: front.map(xf), y: front.map(yf), customdata: front.map(s => s.id), mode: 'markers', type: 'scatter',
+      name: 'front', hovertemplate: '%{text}<extra></extra>', text: front.map(s => rotuloCurto(s)),
+      marker: { size: front.map(tam), color: front.map(corf), colorscale: escala, showscale: true,
+                colorbar: { title: { text: corTitulo, side: 'right' }, thickness: 10, len: 0.8, tickfont: { size: 10 } },
+                line: { color: '#ffffff', width: front.map(() => 0.4) }, opacity: 0.9 }
+    }];
+    for (const [ref, [simb, cor]] of Object.entries(estilosRef)) {
+      const s = refs[ref]; if (!s) continue;
+      t.push({ x: [xf(s)], y: [yf(s)], customdata: [s.id], mode: 'markers', type: 'scatter', name: s.rotulo,
+               hovertemplate: '%{text}<extra></extra>', text: [rotuloCurto(s)],
+               marker: { symbol: simb, size: 15, color: cor, line: { color: '#111827', width: 1 } } });
+    }
+    return t;
+  }
+  function rotuloCurto(s) {
+    return `<b>${s.rotulo}</b><br>${bi(s.custo)} · ${fmt(s.impacto)} km · ${mi(s.pop)} · λ₂ ${fmt(s.robustez, 4)}<br>` +
+           `${s.n_enlaces} enlaces · ${s.servidas.length}/${DADOS.meta.n_candidatas} comunidades`;
+  }
+  const layout = (xt, yt) => ({
+    paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#e4ece8', size: 11 },
+    margin: { l: 52, r: 10, t: 10, b: 40 }, showlegend: false, hovermode: 'closest',
+    xaxis: { title: { text: xt }, gridcolor: '#2a3832', zeroline: false },
+    yaxis: { title: { text: yt }, gridcolor: '#2a3832', zeroline: false },
+  });
+  const cfg = { displayModeBar: false, responsive: true };
+  Plotly.newPlot('g1', traces(s => s.custo / 1e9, s => s.pop / 1e6, s => s.robustez, 'robustez', 'Viridis'),
+                 layout('Custo total (R$ bilhões)', 'População atendida (mi hab.)'), cfg);
+  Plotly.newPlot('g2', traces(s => s.impacto / 1e3, s => s.robustez, s => s.pop / 1e6, 'população (mi)', 'Plasma'),
+                 layout('Cabo novo (mil km)', 'Robustez (λ₂ normalizado)'), cfg);
+  ['g1', 'g2'].forEach(id => document.getElementById(id).on('plotly_click', ev => selecionar(ev.points[0].customdata)));
+
+  // ---------- seleção ----------
+  let atual = null;
+  function selecionar(id) {
+    const s = S[id]; atual = id;
+    camadaEnlaces.clearLayers();
+    s.genes.forEach(g => {
+      const e = E[g];
+      const rio = e.tipo === 'cand_pais';
+      L.polyline(e.pts, { color: rio ? '#38bdf8' : '#f59e0b', weight: rio ? 3 : 2.5, opacity: 0.9, dashArray: rio ? '7 6' : null })
+        .bindTooltip(`${e.u} ↔ ${e.v} · ${fmt(e.km)} km · ${rio ? 'acesso ao PAIS pelo rio' : 'entre comunidades'}`)
+        .addTo(camadaEnlaces);
+    });
+    const servidas = new Set(s.servidas);
+    for (const [id2, m] of Object.entries(marcadores)) m.setStyle(estiloCand(servidas.has(id2)));
+    // cartão
+    document.getElementById('c-rotulo').textContent = s.rotulo + (s.ref ? '' : ` (ponto ${id + 1} de ${S.length}, por custo)`);
+    const nRio = s.genes.filter(g => E[g].tipo === 'cand_pais').length;
+    document.getElementById('c-custo').textContent = bi(s.custo);
+    document.getElementById('c-custo-d').textContent = `${pct(s.custo, base.custo)} vs PAIS puro · ${pct(s.custo, tcc.custo)} vs TCC`;
+    document.getElementById('c-impacto').textContent = fmt(s.impacto) + ' km';
+    document.getElementById('c-impacto-d').textContent = `${s.n_enlaces} enlaces: ${nRio} pelo rio, ${s.n_enlaces - nRio} entre comunidades`;
+    document.getElementById('c-pop').textContent = mi(s.pop);
+    document.getElementById('c-pop-d').textContent = `${fmt(s.pop - base.pop)} hab. a mais que o PAIS puro · ${pct(s.pop, tcc.pop)} vs TCC`;
+    document.getElementById('c-rob').textContent = fmt(s.robustez, 4);
+    document.getElementById('c-rob-d').textContent = `PAIS puro ${fmt(base.robustez, 4)} · TCC ${fmt(tcc.robustez, 4)}`;
+    const nao = DADOS.candidatas.map(c => c.id).filter(c => !servidas.has(c));
+    document.getElementById('c-lista').innerHTML =
+      `<b>${s.servidas.length} de ${DADOS.meta.n_candidatas} comunidades atendidas:</b> ${s.servidas.join(', ') || 'nenhuma'}` +
+      (nao.length ? `<br><span class="nao">Fora desta topologia (${nao.length}): ${nao.join(', ')}</span>` : '');
+    // destaque no front
+    const larg = front.map(f => f.id === id ? 3 : 0.4);
+    ['g1', 'g2'].forEach(g => Plotly.restyle(g, { 'marker.line.width': [larg] }, [0]));
+  }
+  const ir = (ref) => refs[ref] && selecionar(refs[ref].id);
+  document.getElementById('b-pais').onclick = () => ir('pais');
+  document.getElementById('b-tcc').onclick = () => ir('tcc');
+  document.getElementById('b-mst').onclick = () => ir('mst');
+  document.getElementById('b-ant').onclick = () => selecionar(atual === null ? 0 : Math.max(0, atual - 1));
+  document.getElementById('b-prox').onclick = () => selecionar(atual === null ? 0 : Math.min(S.length - 1, atual + 1));
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'ArrowLeft') document.getElementById('b-ant').click();
+    if (ev.key === 'ArrowRight') document.getElementById('b-prox').click();
+  });
+  ir('tcc');
+})();
+</script>
+</body>
+</html>
