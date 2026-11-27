@@ -10,6 +10,7 @@ env/
 # Configuração local do Claude Code
 .claude/
 CLAUDE.md
+HANDOFF.md
 
 # Artigos de referência — material protegido de terceiros (não redistribuir)
 articles/
@@ -40,3 +41,6 @@ scripts/build_figuras_artigo.py
 # Sistema operacional
 .DS_Store
 Thumbs.db
+
+# Apresentações locais
+*.pptx
