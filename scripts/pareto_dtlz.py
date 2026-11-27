@@ -31,7 +31,7 @@ from pymoo.util.ref_dirs import get_reference_directions
 
 import config
 from analysis.evolutionary import indicators as ind
-from analysis.evolutionary.experiment import ALGORITMOS, direcoes_referencia
+from analysis.evolutionary.experiment import ALGORITMOS, direcoes_referencia, front_da_populacao
 from visualization.pareto_charts import plot_boxplots
 
 PROBLEMAS = ('dtlz2', 'dtlz7')
@@ -68,7 +68,8 @@ def rodar_um(tarefa):
     res = minimize(problem, montar(algo, n_obj), MaximumFunctionCallTermination(n_evals),
                    seed=seed, verbose=False)
     os.makedirs(os.path.dirname(destino), exist_ok=True)
-    np.savez_compressed(destino, F=np.atleast_2d(res.F), tempo=time.perf_counter() - t0,
+    _, F = front_da_populacao(res.pop)   # não dominadas da população final, não res.F
+    np.savez_compressed(destino, F=F, tempo=time.perf_counter() - t0,
                         problema=prob_nome, n_obj=n_obj, algoritmo=algo, semente=seed)
     return destino, time.perf_counter() - t0
 

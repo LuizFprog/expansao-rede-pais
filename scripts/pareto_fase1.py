@@ -27,11 +27,10 @@ FRACOES = (0.25, 0.5, 0.75, 0.9, 1.0)
 
 
 def referencia(problem, x, rotulo, marker, color):
-    """Avalia uma solução conhecida e devolve o dict usado como marcador no gráfico
-    (objetivos no sentido original) mais F no sentido do pymoo, para dominância."""
-    f = problem.evaluate(x[None, :])[0]
-    m = dict(zip(problem.NOMES_OBJ, f * problem.SINAL))
-    m.update(rotulo=rotulo, marker=marker, color=color, F=f)
+    """Avalia uma solução conhecida: objetivos na escala original para o gráfico
+    e F na escala do pymoo para o teste de dominância."""
+    m = dict(zip(problem.NOMES_OBJ, problem.originais(problem.objetivos_brutos(x))[0]))
+    m.update(rotulo=rotulo, marker=marker, color=color, F=problem.evaluate(x[None, :])[0])
     return m
 
 
@@ -74,8 +73,8 @@ def salvar_e_reportar(problem, df, X_bruto, F_bruto, dt, args, out_dir):
     pais = referencia(problem, np.zeros(problem.n_var, dtype=bool),
                       'PAIS sem expansão', 's', 'orange')
     X, F, n_alt = limpar_front(problem, X_bruto, F_bruto)
-    front = front_para_df(problem, X, F)
-    front_bruto = front_para_df(problem, X_bruto, F_bruto)
+    front = front_para_df(problem, X)
+    front_bruto = front_para_df(problem, X_bruto)
     print(f"NSGA-II: pop {args.pop} x {args.gen} gerações em {dt / 60:.1f} min -> "
           f"{len(front_bruto)} não dominadas; após limpar enlaces soltos: "
           f"{len(front)} ({n_alt} soluções alteradas)")

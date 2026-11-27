@@ -17,15 +17,18 @@ from graph.builder import build_graph
 
 class PAISProblem(ElementwiseProblem):
     """x em {0,1}^L escolhe quais enlaces candidatos construir. Objetivos, todos
-    minimizados: custo, impacto ambiental, -população atendida, -robustez."""
+    minimizados: custo, impacto ambiental, -população atendida, -robustez.
+    Com `escala` = (ideal, amplitude), o pymoo recebe (f - ideal) / amplitude:
+    os quatro objetivos ficam na mesma ordem de grandeza, o que o MOEA/D exige."""
 
     NOMES_OBJ = ['custo', 'impacto_ambiental', 'populacao_atendida', 'robustez']
-    SINAL = np.array([1.0, 1.0, -1.0, -1.0])   # F * SINAL devolve o sentido original
+    SINAL = np.array([1.0, 1.0, -1.0, -1.0])   # devolve o sentido original
 
-    def __init__(self, G_pais, E_cand, pop_cand, **kwargs):
+    def __init__(self, G_pais, E_cand, pop_cand, escala=None, **kwargs):
         self.G_pais = objectives.rede_avaliavel(G_pais, None)
         self.E_cand = E_cand.reset_index(drop=True)
         self.pop_cand = dict(pop_cand)
+        self.escala = escala
         self._u = self.E_cand['u'].to_numpy()
         self._v = self.E_cand['v'].to_numpy()
         self._km = self.E_cand['km'].to_numpy(dtype=float)
@@ -43,19 +46,41 @@ class PAISProblem(ElementwiseProblem):
             G.add_edge(self._u[g], self._v[g], km=self._km[g], origem='expansao')
         return G
 
-    def _evaluate(self, x, out, *args, **kwargs):
+    def objetivos_brutos(self, x):
+        """Os 4 objetivos de uma solução em forma de minimização, escala original."""
         G = self.decode(np.asarray(x, dtype=bool))
-        out['F'] = [objectives.custo(G),
-                    objectives.impacto_ambiental(G),
-                    -objectives.populacao_atendida(G),
-                    -objectives.robustez_algebrica_norm(G)]
+        return np.array([objectives.custo(G),
+                         objectives.impacto_ambiental(G),
+                         -objectives.populacao_atendida(G),
+                         -objectives.robustez_algebrica_norm(G)])
+
+    def avaliar_bruto(self, X):
+        """objetivos_brutos para uma matriz de soluções (n, L) -> (n, 4)."""
+        return np.array([self.objetivos_brutos(x) for x in np.atleast_2d(X)])
+
+    def originais(self, F_bruto):
+        """Objetivos brutos no sentido original (população e robustez positivas)."""
+        return np.atleast_2d(F_bruto) * self.SINAL
+
+    def _evaluate(self, x, out, *args, **kwargs):
+        f = self.objetivos_brutos(x)
+        out['F'] = f if self.escala is None else (f - self.escala[0]) / self.escala[1]
 
 
-def montar_problema(alcance_km=150.0):
+def montar_problema(alcance_km=150.0, normalizar=True):
     """Grafo PAIS, propostas do TCC (outputs/pais_propostas_expansao.csv), enlaces
-    candidatos até alcance_km e o PAISProblem pronto. Devolve (problem, df, E_cand)."""
+    candidatos até alcance_km e o PAISProblem pronto. Com normalizar=True, a
+    escala vem das três referências (PAIS puro, TCC, MST): ideal = mínimo e
+    amplitude = máximo - mínimo de cada objetivo. Devolve (problem, df, E_cand)."""
+    from analysis.evolutionary.seeds import genes_da_topologia, genes_mst
     G, _, _ = build_graph(nos_pais, arestas_pais)
     df = pd.read_csv(config.output('pais_propostas_expansao.csv'))
     E_cand = build_candidate_edges(df, alcance_km)
     problem = PAISProblem(G, E_cand, dict(zip(df['Cidade_Candidata'], df['Populacao'])))
+    if normalizar:
+        refs = problem.avaliar_bruto(np.array([np.zeros(problem.n_var, dtype=bool),
+                                               genes_da_topologia(E_cand, df),
+                                               genes_mst(E_cand)]))
+        ideal, amplitude = refs.min(0), refs.max(0) - refs.min(0)
+        problem.escala = (ideal, np.where(amplitude > 0, amplitude, 1.0))
     return problem, df, E_cand

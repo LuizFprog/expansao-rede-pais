@@ -54,17 +54,25 @@ def montar_algoritmo(nome, problem, X0, cruzamento='dois_pontos', p_cross=0.8):
 
 
 def executar(problem, X0, algoritmo='nsga2', cruzamento='dois_pontos',
-             n_evals=30_000, seed=42, verbose=False):
+             n_evals=30_000, seed=42, verbose=False, historico=False):
     """Uma execução completa com orçamento fixo de avaliações: roda, limpa o
-    front e devolve dict com X, F (limpos), X_bruto, F_bruto, tempo e n_gen."""
+    front e devolve dict com X, F (limpos), X_bruto, F_bruto, tempo e n_gen.
+    Com historico=True inclui 'hist': o front de cada geração (ver history.py)."""
     alg = montar_algoritmo(algoritmo, problem, X0, cruzamento)
+    extras = {}
+    if historico:
+        from analysis.evolutionary.history import HistoricoFront
+        extras['callback'] = HistoricoFront()
     t0 = time.perf_counter()
     res = minimize(problem, alg, MaximumFunctionCallTermination(n_evals),
-                   seed=seed, verbose=verbose)
-    X_bruto, F_bruto = np.atleast_2d(res.X), np.atleast_2d(res.F)
+                   seed=seed, verbose=verbose, **extras)
+    X_bruto, F_bruto = front_da_populacao(res.pop)
     X, F, _ = limpar_front(problem, X_bruto, F_bruto)
-    return dict(X=X, F=F, X_bruto=X_bruto, F_bruto=F_bruto,
-                tempo=time.perf_counter() - t0, n_gen=int(res.algorithm.n_gen))
+    out = dict(X=X, F=F, X_bruto=X_bruto, F_bruto=F_bruto,
+               tempo=time.perf_counter() - t0, n_gen=int(res.algorithm.n_gen))
+    if historico:
+        out['hist'] = res.algorithm.callback.data
+    return out
 
 
 def run_nsga2(problem, X0, n_gen=300, seed=42, p_cross=0.8, verbose=False):
@@ -90,6 +98,15 @@ def nao_dominadas(F):
     return NonDominatedSorting().do(np.atleast_2d(F), only_non_dominated_front=True)
 
 
+def front_da_populacao(pop):
+    """Soluções não dominadas da população final (X, F). Não usar res.X/res.F:
+    no NSGA-III do pymoo `opt` guarda só o indivíduo mais próximo de cada direção
+    de referência, o que encolhe o front (22 vs ~95 soluções) e penaliza o HV."""
+    X, F = np.atleast_2d(pop.get('X')), np.atleast_2d(pop.get('F'))
+    idx = nao_dominadas(F)
+    return X[idx].astype(bool), F[idx]
+
+
 def limpar_front(problem, X, F):
     """Limpa cada solução do front e refiltra as não dominadas. Devolve
     (X, F, nº de soluções alteradas)."""
@@ -100,12 +117,11 @@ def limpar_front(problem, X, F):
     return Xl[idx], Fl[idx], int((Xl.sum(1) != X.sum(1)).sum())
 
 
-def front_para_df(problem, X, F):
-    """Front como tabela: objetivos no sentido original (população e robustez
-    positivas), nº de enlaces, km novo e comunidades servidas, ordenado por custo."""
+def front_para_df(problem, X):
+    """Front como tabela: objetivos recalculados de X na escala e sentido
+    originais, nº de enlaces, km novo e comunidades servidas, por custo."""
     X = np.atleast_2d(np.asarray(X, dtype=bool))
-    F = np.atleast_2d(F)
-    df = pd.DataFrame(F * problem.SINAL, columns=problem.NOMES_OBJ)
+    df = pd.DataFrame(problem.originais(problem.avaliar_bruto(X)), columns=problem.NOMES_OBJ)
     df['n_enlaces'] = X.sum(axis=1)
     df['km_novo'] = X.astype(float) @ problem._km
     df['comunidades_servidas'] = [

@@ -39,10 +39,10 @@ from analysis.evolutionary.seeds import genes_da_topologia, populacao_inicial
 
 N_EVALS = 30_000
 POP = 100
-ESTAGIOS = {
-    'triagem':    dict(alcances=(150,), sementes=10, configs='todas'),
-    'principal':  dict(alcances=(150,), sementes=30, configs='melhores'),
-    'instancias': dict(alcances=(100, 200), sementes=30, configs='melhores'),
+ESTAGIOS = {   # as sementes da triagem (0-9) ficam fora dos estágios de comparação
+    'triagem':    dict(alcances=(150,), sementes=10, semente_inicial=0, configs='todas'),
+    'principal':  dict(alcances=(150,), sementes=30, semente_inicial=100, configs='melhores'),
+    'instancias': dict(alcances=(100, 200), sementes=30, semente_inicial=100, configs='melhores'),
 }
 INDICADORES = ['hv', 'igd_plus', 'spacing', 'max_spread']
 MAIOR_MELHOR = {'hv': True, 'igd_plus': False, 'spacing': False, 'max_spread': True}
@@ -97,7 +97,7 @@ def rodar_estagio(estagio, out_dir, procs, n_evals, n_sementes):
     tarefas = [(a, c, i, s, alc, out_dir, n_evals)
                for alc in e['alcances']
                for (a, c, i) in configs_do_estagio(estagio, out_dir)
-               for s in range(n_sementes)]
+               for s in range(e['semente_inicial'], e['semente_inicial'] + n_sementes)]
     pendentes = [t for t in tarefas
                  if not os.path.exists(caminho_run(out_dir, t[4], nome_config(*t[:3]), t[3]))]
     print(f'[{estagio}] {len(tarefas)} execuções ({n_evals} avaliações cada), '
@@ -114,14 +114,19 @@ def rodar_estagio(estagio, out_dir, procs, n_evals, n_sementes):
     print(f'[{estagio}] concluído em {(time.perf_counter() - t0) / 60:.1f} min', flush=True)
 
 
-def carregar_runs(out_dir, alcance, configs):
-    """Lê as execuções gravadas de uma instância para as configurações dadas."""
+def carregar_runs(out_dir, alcance, configs, prob, sementes=None):
+    """Lê as execuções gravadas de uma instância (só as sementes pedidas). Os
+    objetivos são recalculados de X na escala original, para comparar execuções
+    feitas com escalas diferentes."""
     runs = []
     for (a, c, i) in configs:
         for f in sorted(glob.glob(caminho_run(out_dir, alcance, nome_config(a, c, i), '*'))):
             d = np.load(f)
+            if sementes is not None and int(d['semente']) not in sementes:
+                continue
             runs.append(dict(config=nome_config(a, c, i), algoritmo=a, cruzamento=c,
-                             inicializacao=i, semente=int(d['semente']), F=d['F'],
+                             inicializacao=i, semente=int(d['semente']),
+                             F=prob.avaliar_bruto(d['X']),
                              tempo=float(d['tempo']), n_gen=int(d['n_gen'])))
     return runs
 
@@ -141,20 +146,22 @@ def coverage_pareado(runs):
     return M
 
 
-def consolidar(estagio, out_dir):
+def consolidar(estagio, out_dir, n_sementes=None):
     """Indicadores por execução, resumo por configuração, testes estatísticos e,
     na triagem, a escolha da melhor estratégia por algoritmo."""
     e = ESTAGIOS[estagio]
     configs = configs_do_estagio(estagio, out_dir)
+    ini = e['semente_inicial']
+    sementes = set(range(ini, ini + (n_sementes or e['sementes'])))
     melhores = {}
     for alcance in e['alcances']:
-        runs = carregar_runs(out_dir, alcance, configs)
+        prob, df, _ = problema(alcance)
+        runs = carregar_runs(out_dir, alcance, configs, prob, sementes)
         if not runs:
             print(f'[{estagio}] sem execuções gravadas para alcance {alcance}')
             continue
-        prob, df, _ = problema(alcance)
-        refs = [prob.evaluate(genes_da_topologia(prob.E_cand, df)[None, :]),
-                prob.evaluate(np.zeros((1, prob.n_var), dtype=bool))]
+        refs = [prob.avaliar_bruto(genes_da_topologia(prob.E_cand, df)),
+                prob.avaliar_bruto(np.zeros(prob.n_var, dtype=bool))]
         Fref = ind.front_referencia([r['F'] for r in runs] + refs)
         normalizar = ind.normalizador(Fref)
         Fref_n = normalizar(Fref)
@@ -223,7 +230,7 @@ def main():
         for v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS'):
             os.environ[v] = '1'
         rodar_estagio(args.estagio, args.out, args.procs, args.n_evals, n_sementes)
-    consolidar(args.estagio, args.out)
+    consolidar(args.estagio, args.out, n_sementes)
 
 
 if __name__ == '__main__':

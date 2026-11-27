@@ -3,21 +3,33 @@ População inicial: soluções conhecidas (topologia hub-and-spoke do TCC, árv
 geradora mínima e rede PAIS sem expansão) mais indivíduos aleatórios esparsos.
 """
 
+import warnings
+
 import networkx as nx
 import numpy as np
 
 
-def genes_da_topologia(E_cand, df_hs):
+def genes_da_topologia(E_cand, df_hs, adaptar=True):
     """Vetor binário que reproduz uma topologia hub-and-spoke (coluna Parent):
-    hubs e isoladas ativam o enlace até a cidade PAIS; spokes, o enlace até o hub."""
+    hubs e isoladas ativam o enlace até a cidade PAIS; spokes, o enlace até o hub.
+    Um enlace fora do espaço de busca (alcance menor que o da topologia) vira,
+    com adaptar=True, o acesso direto da comunidade ao PAIS; senão é erro."""
     idx = {frozenset((u, v)): g for g, u, v in E_cand[['u', 'v']].itertuples()}
+    direto = {u: g for g, u, tipo in E_cand[['u', 'tipo']].itertuples() if tipo == 'cand_pais'}
     x = np.zeros(len(E_cand), dtype=bool)
+    adaptados = []
     for r in df_hs.itertuples(index=False):
         g = idx.get(frozenset((r.Cidade_Candidata, r.Parent)))
+        if g is None and adaptar:
+            g = direto[r.Cidade_Candidata]
+            adaptados.append(f'{r.Cidade_Candidata} - {r.Parent}')
         if g is None:
             raise KeyError(f'enlace {r.Cidade_Candidata} - {r.Parent} '
                            'não está entre os candidatos')
         x[g] = True
+    if adaptados:
+        warnings.warn(f'{len(adaptados)} enlace(s) da topologia fora do alcance trocados '
+                      f'por acesso direto ao PAIS: {", ".join(adaptados)}', stacklevel=2)
     return x
 
 
