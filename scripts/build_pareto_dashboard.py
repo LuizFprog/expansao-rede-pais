@@ -1,15 +1,22 @@
 """
-Dashboard de Pareto: página estática (docs/pais_pareto.html) em que cada ponto
-do front é uma topologia da expansão; clicar no ponto desenha no mapa os enlaces
-daquela topologia, acende as comunidades atendidas e mostra os 4 objetivos.
+Dashboard de Pareto (docs/pais_pareto.html): página estática com abas.
+
+  Front de Pareto / Front em 3D    cada ponto do front é uma topologia da expansão;
+                                   clicar no ponto desenha no mapa os enlaces daquela
+                                   topologia, acende as comunidades atendidas e mostra
+                                   os 4 objetivos (dois gráficos 2D ou um gráfico 3D).
+  Front por geração / Trilha da busca / Curvas de convergência / Relação entre objetivos
+                                   evolução da busca gerada por scripts/pareto_evolucao.py;
+                                   as abas só aparecem se o JSON da evolução existir.
 
 Lê um front gravado pelo pipeline evolucionário (.npz com X e F já limpos) e
 acrescenta três referências: PAIS sem expansão, heurística do TCC e árvore mínima.
 Os dados calculados ficam em outputs/pareto/pareto_dashboard_dados.json;
 --reusar-dados pula o cálculo (grafo de rios, traçados) e só renderiza o template.
 
-Uso: python scripts/build_pareto_dashboard.py [--front outputs/pareto/front_fase1.npz]
+Uso: python scripts/build_pareto_dashboard.py [--front outputs/pareto/front_principal_150km.npz]
          [--alcance 150] [--saida docs/pais_pareto.html] [--reusar-dados]
+         [--evolucao outputs/pareto/evolucao/evolucao_dados.json]
 """
 
 import argparse
@@ -27,8 +34,18 @@ import numpy as np
 import config
 
 TEMPLATE = os.path.join(ROOT, 'visualization', 'pareto_dashboard.html')
+SAIDA = os.path.join(ROOT, 'docs', 'pais_pareto.html')
+TITULO = 'Front de Pareto da expansão do PAIS'
 DADOS_JSON = config.output(os.path.join('pareto', 'pareto_dashboard_dados.json'))
+EVOLUCAO_JSON = config.output(os.path.join('pareto', 'evolucao', 'evolucao_dados.json'))
 MAX_PONTOS = 250   # vértices por polilinha (decimação para o HTML ficar leve)
+NOMES_ALG = {'nsga2': 'NSGA-II', 'nsga3': 'NSGA-III', 'moead': 'MOEA/D'}
+
+
+def front_padrao(alcance):
+    """Front do estágio principal da instância, se já exportado; senão o da Fase 1."""
+    p = config.output(os.path.join('pareto', f'front_principal_{alcance:g}km.npz'))
+    return p if os.path.exists(p) else config.output(os.path.join('pareto', 'front_fase1.npz'))
 
 
 def decimar(pts):
@@ -70,108 +87,152 @@ def tracados(df, E_cand):
     return arestas, enlaces
 
 
-def descrever(problem, x, f, rotulo, ref):
-    """Uma topologia para o JSON: objetivos no sentido original, genes ativos e
-    comunidades com caminho até o PAIS."""
+def descrever(problem, x, rotulo, ref, origem=None):
+    """Uma topologia para o JSON: objetivos na escala e sentido originais, genes
+    ativos, comunidades com caminho até o PAIS e o algoritmo que a encontrou."""
     from analysis import objectives
     S = objectives.servida(problem.decode(x))
-    fo = f * problem.SINAL
-    return dict(rotulo=rotulo, ref=ref, genes=[int(g) for g in np.flatnonzero(x)],
+    fo = problem.originais(problem.objetivos_brutos(x))[0]
+    return dict(rotulo=rotulo, ref=ref, origem=origem, genes=[int(g) for g in np.flatnonzero(x)],
                 custo=float(fo[0]), impacto=float(fo[1]), pop=float(fo[2]),
                 robustez=float(fo[3]), n_enlaces=int(x.sum()),
                 servidas=sorted(n for n, d in S.nodes(data=True) if d.get('papel') == 'candidata'))
 
 
-def solucoes(problem, df, X, F):
+def solucoes(problem, df, X, origem=None):
     """Front + referências (PAIS puro, TCC, MST), sem duplicatas, ordenado por custo."""
     from analysis.evolutionary.seeds import genes_da_topologia, genes_mst
     por_genes = {}
-    for x, f in zip(X, F):
-        por_genes[tuple(np.flatnonzero(x))] = descrever(problem, x, f, '', None)
+    for k, x in enumerate(X):
+        por_genes[tuple(np.flatnonzero(x))] = descrever(
+            problem, x, '', None, None if origem is None else str(origem[k]))
     refs = [('PAIS sem expansão', 'pais', np.zeros(problem.n_var, dtype=bool)),
             ('Heurística do TCC (hub-and-spoke)', 'tcc', genes_da_topologia(problem.E_cand, df)),
             ('Árvore geradora mínima (MST)', 'mst', genes_mst(problem.E_cand))]
     for rotulo, ref, x in refs:
-        f = problem.evaluate(x[None, :])[0]
-        por_genes[tuple(np.flatnonzero(x))] = descrever(problem, x, f, rotulo, ref)
+        por_genes[tuple(np.flatnonzero(x))] = descrever(problem, x, rotulo, ref)
     linhas = sorted(por_genes.values(), key=lambda r: r['custo'])
     n = 0
     for i, r in enumerate(linhas):
         r['id'] = i
         if not r['rotulo']:
             n += 1
-            r['rotulo'] = f'Topologia {n}'
+            alg = NOMES_ALG.get(r.get('origem'), r.get('origem'))
+            r['rotulo'] = f'Topologia {n}' + (f' · {alg}' if alg else '')
     return linhas
 
 
+def carregar_json(path):
+    with open(path, encoding='utf-8') as fh:
+        return json.load(fh)
+
+
+def carregar_tracados_cache(alcance):
+    """pais, candidatas e enlaces do JSON anterior, se for do mesmo alcance
+    (os traçados só dependem do alcance, não do front)."""
+    if not os.path.exists(DADOS_JSON):
+        return None
+    d = carregar_json(DADOS_JSON)
+    if d.get('meta', {}).get('alcance_km') != alcance:
+        return None
+    return d['pais'], d['candidatas'], d['enlaces']
+
+
 def calcular_dados(front_path, alcance, titulo):
-    """Monta o JSON completo do dashboard a partir de um front gravado."""
+    """Monta o JSON do front (mapa, candidatas, enlaces, topologias) a partir de um .npz."""
     from analysis.evolutionary.problem import montar_problema
     from data.nodes import nos_pais
     d = np.load(front_path)
-    X, F = np.atleast_2d(d['X']).astype(bool), np.atleast_2d(d['F'])
+    X = np.atleast_2d(d['X']).astype(bool)
+    origem = d['origem'].astype(str) if 'origem' in d.files else None
+    n_total = int(d['n_total']) if 'n_total' in d.files else int(len(X))
     problem, df, E_cand = montar_problema(alcance)
-    print(f'  + front: {len(X)} topologias de {os.path.relpath(front_path, ROOT)}')
-    sols = solucoes(problem, df, X, F)
-    arestas, enlaces = tracados(df, E_cand)
+    print(f'  + front: {len(X)} topologias (de {n_total} não dominadas) de '
+          f'{os.path.relpath(front_path, ROOT)}')
+    sols = solucoes(problem, df, X, origem)
+    cache = carregar_tracados_cache(alcance)
+    if cache:
+        pais, candidatas, enlaces = cache
+        print('  + traçados reaproveitados do JSON anterior (mesmo alcance)')
+    else:
+        arestas, enlaces = tracados(df, E_cand)
+        pais = {'nos': [dict(id=n, lat=a['lat'], lon=a['lon'],
+                             hub=a.get('tipo') == 'Hub_Regional',
+                             pop=float(a.get('populacao_atendida', 0)) * 1000)
+                        for n, a in nos_pais.items()],
+                'arestas': arestas}
+        candidatas = [dict(id=r.Cidade_Candidata, lat=float(r.Lat), lon=float(r.Lon),
+                           pop=float(r.Populacao), uf=str(r.UF), origem=r.Cidade_PAIS_Origem,
+                           viab=str(r.Viabilidade)) for r in df.itertuples()]
     return {
         'meta': {'titulo': titulo, 'fonte': os.path.relpath(front_path, ROOT),
-                 'n_front': int(len(X)), 'alcance_km': alcance,
+                 'n_front': int(len(X)), 'n_total': n_total, 'alcance_km': alcance,
                  'gerado_em': datetime.datetime.now().strftime('%d/%m/%Y %H:%M'),
                  'n_candidatas': int(len(df))},
-        'pais': {'nos': [dict(id=n, lat=a['lat'], lon=a['lon'],
-                              hub=a.get('tipo') == 'Hub_Regional',
-                              pop=float(a.get('populacao_atendida', 0)) * 1000)
-                         for n, a in nos_pais.items()],
-                 'arestas': arestas},
-        'candidatas': [dict(id=r.Cidade_Candidata, lat=float(r.Lat), lon=float(r.Lon),
-                            pop=float(r.Populacao), uf=str(r.UF), origem=r.Cidade_PAIS_Origem,
-                            viab=str(r.Viabilidade)) for r in df.itertuples()],
+        'pais': pais,
+        'candidatas': candidatas,
         'enlaces': enlaces,
         'solucoes': sols,
     }
 
 
-def renderizar(dados, saida):
-    """Injeta o JSON no template e grava a página."""
+def renderizar(dados, saida, evolucao=None):
+    """Injeta os JSONs no template (DADOS = front; EVOLUCAO = evolução ou null) e grava a página."""
     with open(TEMPLATE, encoding='utf-8') as fh:
         html = fh.read()
-    js = json.dumps(dados, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
-    html = html.replace('/*__DADOS__*/', 'const DADOS = ' + js + ';')
+    js = lambda d: json.dumps(d, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+    html = html.replace('/*__DADOS__*/', f'const DADOS = {js(dados)};\n'
+                                         f'const EVOLUCAO = {js(evolucao) if evolucao else "null"};')
     os.makedirs(os.path.dirname(saida), exist_ok=True)
     with open(saida, 'w', encoding='utf-8') as fh:
         fh.write(html)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--front', default=config.output(os.path.join('pareto', 'front_fase1.npz')))
-    ap.add_argument('--alcance', type=float, default=150.0)
-    ap.add_argument('--saida', default=os.path.join(ROOT, 'docs', 'pais_pareto.html'))
-    ap.add_argument('--titulo', default='Front de Pareto da expansão do PAIS')
-    ap.add_argument('--reusar-dados', action='store_true',
-                    help='só renderiza o template com o JSON já calculado')
-    args = ap.parse_args()
-
+def construir(front=None, alcance=150.0, titulo=TITULO, saida=SAIDA, reusar_dados=False,
+              evolucao=EVOLUCAO_JSON):
+    """Calcula (ou reaproveita) os dados do front, anexa a evolução se existir e
+    grava a página. Devolve o caminho gravado."""
     print('=' * 60)
     print(' Dashboard de Pareto (um mapa por ponto do front)')
     print('=' * 60)
-    if args.reusar_dados and os.path.exists(DADOS_JSON):
-        with open(DADOS_JSON, encoding='utf-8') as fh:
-            dados = json.load(fh)
+    if reusar_dados and os.path.exists(DADOS_JSON):
+        dados = carregar_json(DADOS_JSON)
         print(f'  + dados reaproveitados de {os.path.relpath(DADOS_JSON, ROOT)}')
     else:
-        dados = calcular_dados(args.front, args.alcance, args.titulo)
+        dados = calcular_dados(front or front_padrao(alcance), alcance, titulo)
         with open(DADOS_JSON, 'w', encoding='utf-8') as fh:
             json.dump(dados, fh, ensure_ascii=False)
-    renderizar(dados, args.saida)
+    evo = carregar_json(evolucao) if evolucao and os.path.exists(evolucao) else None
+    renderizar(dados, saida, evo)
     n_pts = (sum(len(e['pts']) for e in dados['enlaces'])
              + sum(len(a['pts']) for a in dados['pais']['arestas']))
     print(f"  + {len(dados['solucoes'])} topologias (front + referências), "
           f"{len(dados['enlaces'])} enlaces candidatos, {len(dados['pais']['arestas'])} "
           f"arestas PAIS, {n_pts:,} vértices de traçado")
-    print(f'\nDashboard salvo em: {args.saida}')
-    print(f'Tamanho: {os.path.getsize(args.saida) / 1024:.0f} KB')
+    if evo:
+        print(f"  + abas de evolução: {len(evo['algoritmos'])} algoritmos, "
+              f"{evo['meta']['n_sementes']} sementes, {len(evo['final']['F'])} soluções no front de referência "
+              f"({os.path.relpath(evolucao, ROOT)})")
+    else:
+        print('  + sem abas de evolução (gere o JSON com scripts/pareto_evolucao.py --consolidar)')
+    print(f'\nDashboard salvo em: {saida}')
+    print(f'Tamanho: {os.path.getsize(saida) / 1024:.0f} KB')
+    return saida
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--front', default=None,
+                    help='front .npz (padrão: front_principal_<alcance>km.npz, senão front_fase1.npz)')
+    ap.add_argument('--alcance', type=float, default=150.0)
+    ap.add_argument('--saida', default=SAIDA)
+    ap.add_argument('--titulo', default=TITULO)
+    ap.add_argument('--reusar-dados', action='store_true',
+                    help='só renderiza o template com o JSON já calculado')
+    ap.add_argument('--evolucao', default=EVOLUCAO_JSON,
+                    help='JSON de scripts/pareto_evolucao.py para as abas de evolução ("" para omitir)')
+    args = ap.parse_args()
+    construir(args.front, args.alcance, args.titulo, args.saida, args.reusar_dados, args.evolucao)
 
 
 if __name__ == '__main__':

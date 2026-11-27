@@ -16,16 +16,28 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14px; }
-header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 16px; border-bottom: 1px solid var(--borda); background: var(--painel); }
+body { display: flex; flex-direction: column; }
+header { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 18px; padding: 10px 16px 0; border-bottom: 1px solid var(--borda); background: var(--painel); }
+header .cabecalho { padding-bottom: 8px; }
 header h1 { font-size: 17px; margin: 0; }
-header .sub { color: var(--muted); font-size: 12.5px; }
-header .nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+header .sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.abas { margin-left: auto; display: flex; flex-wrap: wrap; gap: 2px; }
+.abas button { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; padding: 8px 12px; color: var(--muted); font-size: 13px; }
+.abas button:hover { color: var(--ink); background: #1a2622; }
+.abas button.ativa { color: var(--acento); border-bottom-color: var(--acento); background: #1a2622; }
 button { background: #1f2b26; color: var(--ink); border: 1px solid var(--borda); border-radius: 6px; padding: 5px 10px; font-size: 12.5px; cursor: pointer; }
 button:hover { border-color: var(--acento); }
 button:focus-visible { outline: 2px solid var(--laranja); outline-offset: 1px; }
-main { display: grid; grid-template-columns: 470px 1fr; height: calc(100% - 52px); }
-aside { overflow-y: auto; border-right: 1px solid var(--borda); padding: 8px 10px 16px; display: flex; flex-direction: column; gap: 8px; }
+main { flex: 1 1 auto; min-height: 0; }
+.aba { height: 100%; }
+[hidden] { display: none !important; }
+#vista-front { display: grid; grid-template-columns: 470px 1fr; }
+#vista-front.modo-3d { grid-template-columns: minmax(470px, 44%) 1fr; }
+aside { min-height: 0; overflow-y: auto; border-right: 1px solid var(--borda); padding: 8px 10px 16px; display: flex; flex-direction: column; gap: 8px; }
+.ferramentas { display: flex; flex-wrap: wrap; gap: 6px; }
+.desc { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
 .grafico { background: var(--painel); border: 1px solid var(--borda); border-radius: 8px; height: 270px; flex: 0 0 270px; }
+.grafico.g3d { height: 560px; flex: 0 0 560px; }
 .cartao { background: var(--painel); border: 1px solid var(--borda); border-radius: 8px; padding: 10px 12px; }
 .cartao h2 { font-size: 14px; margin: 0 0 8px; color: var(--acento); }
 .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
@@ -35,6 +47,19 @@ aside { overflow-y: auto; border-right: 1px solid var(--borda); padding: 8px 10p
 .lista { margin-top: 8px; max-height: 150px; overflow-y: auto; font-size: 12px; line-height: 1.5; border-top: 1px solid var(--borda); padding-top: 6px; }
 .lista b { color: var(--acento); }
 .lista .nao { color: var(--muted); }
+.larga { overflow-y: auto; padding: 12px 20px 40px; display: flex; flex-direction: column; gap: 14px; }
+.bloco { background: var(--painel); border: 1px solid var(--borda); border-radius: 10px; padding: 12px 14px 10px; }
+.bloco h2 { font-size: 15px; margin: 0 0 4px; color: var(--acento); }
+.bloco p { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; max-width: 130ch; line-height: 1.45; }
+.bloco p.nota { margin: 8px 0 0; font-size: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.grid2x2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.grid2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+.g3d-evo { height: 460px; }
+.g2d { height: 330px; }
+.gsplom { height: 580px; }
+.legenda-alg { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+.legenda-alg i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; }
 #mapa { height: 100%; width: 100%; background: #0f1614; }
 .legenda { position: absolute; z-index: 800; right: 12px; bottom: 24px; background: rgba(22,32,28,.92); border: 1px solid var(--borda); border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.6; }
 .legenda i { display: inline-block; width: 22px; height: 0; border-top: 3px solid; margin-right: 6px; vertical-align: middle; }
@@ -44,75 +69,167 @@ aside { overflow-y: auto; border-right: 1px solid var(--borda); padding: 8px 10p
 .leaflet-tooltip-top:before { border-top-color: var(--borda); }
 .leaflet-control-attribution { background: rgba(22,32,28,.85) !important; color: var(--muted) !important; }
 .leaflet-control-attribution a { color: var(--acento) !important; }
-.mapa-wrap { position: relative; }
+.mapa-wrap { position: relative; min-height: 0; }
+.aviso { background: #7f1d1d; color: #fee2e2; padding: 10px 20px; font-size: 14px; line-height: 1.45; border-bottom: 1px solid #b91c1c; }
+@media (max-width: 1100px) { .grid3, .grid2, .grid2x2 { grid-template-columns: 1fr; } }
 @media (max-width: 900px) {
-  main { grid-template-columns: 1fr; grid-template-rows: auto 60vh; height: auto; }
-  aside { border-right: 0; border-bottom: 1px solid var(--borda); }
+  main { overflow-y: auto; }
+  #vista-front, #vista-front.modo-3d { grid-template-columns: 1fr; grid-template-rows: auto 60vh; height: auto; }
+  aside { border-right: 0; border-bottom: 1px solid var(--borda); overflow: visible; }
   #mapa { height: 60vh; }
 }
 </style>
 </head>
 <body>
 <header>
-  <div>
+  <div class="cabecalho">
     <h1 id="titulo">Front de Pareto da expansão do PAIS</h1>
     <div class="sub" id="subtitulo"></div>
   </div>
-  <div class="nav">
-    <button id="b-pais" title="Rede PAIS sem expansão">PAIS puro</button>
-    <button id="b-tcc" title="Solução hub-and-spoke do TCC">TCC</button>
-    <button id="b-mst" title="Árvore geradora mínima">MST</button>
-    <button id="b-ant" title="Topologia anterior (seta esquerda)">◀ anterior</button>
-    <button id="b-prox" title="Próxima topologia (seta direita)">próxima ▶</button>
-  </div>
+  <nav class="abas" id="abas" aria-label="Visões do dashboard">
+    <button data-aba="front" class="ativa" title="Dois gráficos 2D do front; clique num ponto para ver a topologia no mapa">Front de Pareto</button>
+    <button data-aba="3d" title="Os 4 objetivos num gráfico 3D (custo, população, robustez; cor = cabo novo), com o mapa">Front em 3D</button>
+    <button data-aba="geracao" data-evo title="O front 3D se formando geração a geração">Front por geração</button>
+    <button data-aba="trilha" data-evo title="Custo × população × geração">Trilha da busca</button>
+    <button data-aba="curvas" data-evo title="Hipervolume, custo-benefício e nº de soluções ao longo das gerações">Curvas de convergência</button>
+    <button data-aba="relacao" data-evo title="Correlação entre os objetivos e como ela evolui">Relação entre objetivos</button>
+  </nav>
 </header>
+<noscript><div class="aviso">Esta página precisa de JavaScript e de acesso à internet (Leaflet, Plotly e mapa Esri) para desenhar o front e o mapa. Abra o arquivo no Chrome ou no Edge.</div></noscript>
+<div id="aviso" class="aviso" hidden></div>
 <main>
-  <aside>
-    <div id="g1" class="grafico"></div>
-    <div id="g2" class="grafico"></div>
-    <div class="cartao">
-      <h2 id="c-rotulo">Selecione um ponto do front</h2>
-      <div class="kpis">
-        <div class="kpi"><div class="l">Custo total</div><div class="v" id="c-custo">–</div><div class="d" id="c-custo-d"></div></div>
-        <div class="kpi"><div class="l">Cabo novo (impacto)</div><div class="v" id="c-impacto">–</div><div class="d" id="c-impacto-d"></div></div>
-        <div class="kpi"><div class="l">População atendida</div><div class="v" id="c-pop">–</div><div class="d" id="c-pop-d"></div></div>
-        <div class="kpi"><div class="l">Robustez (λ₂ norm.)</div><div class="v" id="c-rob">–</div><div class="d" id="c-rob-d"></div></div>
+  <section id="vista-front" class="aba">
+    <aside>
+      <div class="ferramentas">
+        <button id="b-pais" title="Rede PAIS sem expansão">PAIS puro</button>
+        <button id="b-tcc" title="Solução hub-and-spoke do TCC">TCC</button>
+        <button id="b-mst" title="Árvore geradora mínima">MST</button>
+        <button id="b-ant" title="Topologia anterior (seta esquerda)">◀ anterior</button>
+        <button id="b-prox" title="Próxima topologia (seta direita)">próxima ▶</button>
       </div>
-      <div class="lista" id="c-lista"></div>
+      <p class="desc" id="desc-front"></p>
+      <div id="g1" class="grafico"></div>
+      <div id="g2" class="grafico"></div>
+      <div id="g3" class="grafico g3d" hidden></div>
+      <div class="cartao">
+        <h2 id="c-rotulo">Selecione um ponto do front</h2>
+        <div class="kpis">
+          <div class="kpi"><div class="l">Custo total</div><div class="v" id="c-custo">–</div><div class="d" id="c-custo-d"></div></div>
+          <div class="kpi"><div class="l">Cabo novo (impacto)</div><div class="v" id="c-impacto">–</div><div class="d" id="c-impacto-d"></div></div>
+          <div class="kpi"><div class="l">População atendida</div><div class="v" id="c-pop">–</div><div class="d" id="c-pop-d"></div></div>
+          <div class="kpi"><div class="l">Robustez (λ₂ norm.)</div><div class="v" id="c-rob">–</div><div class="d" id="c-rob-d"></div></div>
+        </div>
+        <div class="lista" id="c-lista"></div>
+      </div>
+    </aside>
+    <div class="mapa-wrap">
+      <div id="mapa"></div>
+      <div class="legenda">
+        <div><i style="border-color:#e5e7eb"></i>rede PAIS atual</div>
+        <div><i style="border-color:#38bdf8; border-top-style:dashed"></i>acesso ao PAIS pelo rio</div>
+        <div><i style="border-color:#f59e0b"></i>enlace entre comunidades</div>
+        <div><span class="ponto" style="background:#f59e0b"></span>comunidade atendida</div>
+        <div><span class="ponto" style="background:transparent; border:1.5px solid #6b7280"></span>comunidade não atendida</div>
+      </div>
     </div>
-  </aside>
-  <div class="mapa-wrap">
-    <div id="mapa"></div>
-    <div class="legenda">
-      <div><i style="border-color:#e5e7eb"></i>rede PAIS atual</div>
-      <div><i style="border-color:#38bdf8; border-top-style:dashed"></i>acesso ao PAIS pelo rio</div>
-      <div><i style="border-color:#f59e0b"></i>enlace entre comunidades</div>
-      <div><span class="ponto" style="background:#f59e0b"></span>comunidade atendida</div>
-      <div><span class="ponto" style="background:transparent; border:1.5px solid #6b7280"></span>comunidade não atendida</div>
+  </section>
+
+  <section id="vista-geracao" class="aba larga" hidden>
+    <div class="bloco">
+      <h2>Front por geração: os quatro objetivos num gráfico, uma geração por vez</h2>
+      <p>Eixos: custo, população atendida e robustez; cor: cabo novo lançado. Quadrado, cruz e losango marcam o PAIS sem expansão, a heurística do TCC e a árvore mínima. Use o controle deslizante (ou ▶) para ver o front se formar ao longo das gerações. Uma execução por algoritmo (a de hipervolume final mediano entre as sementes), com eixos fixos para comparar os três.</p>
+      <div class="legenda-alg" id="leg-geracao"></div>
+      <div class="grid3" id="unificado"></div>
+      <p class="nota">Os fronts por geração são os da população naquela geração, sem a limpeza de enlaces soltos aplicada só ao front final; por isso alguns pontos aparecem mais caros do que a versão limpa das abas anteriores. <span id="info-geracao"></span></p>
     </div>
-  </div>
+  </section>
+
+  <section id="vista-trilha" class="aba larga" hidden>
+    <div class="bloco">
+      <h2>Trilha da busca: custo × população × geração</h2>
+      <p>Os dois objetivos principais contra o tempo. Cada "fatia" horizontal é o front de uma geração (eixo vertical em escala log, cor = geração): a frente avança para a esquerda (mais barato) e para cima (mais gente atendida) e se adensa. Mesma execução representativa da aba anterior.</p>
+      <div class="legenda-alg" id="leg-trilha"></div>
+      <div class="grid3" id="trilha"></div>
+    </div>
+  </section>
+
+  <section id="vista-curvas" class="aba larga" hidden>
+    <div class="bloco">
+      <h2>Curvas de convergência ao longo das gerações</h2>
+      <p>Mediana (linha) e intervalo interquartil (faixa) entre as sementes, com o mesmo orçamento de avaliações para todos. Hipervolume dos 4 objetivos e só de custo × população; custo mínimo para atingir 50% e 90% do ganho de população do TCC (pontilhado: custo do TCC e da árvore mínima, que atendem 100%); nº de soluções não dominadas na população. Eixo das gerações em escala linear, para ver se a curva estabiliza (assíntota).</p>
+      <div class="grid2x2">
+        <div id="c-hv" class="g2d"></div>
+        <div id="c-hv2" class="g2d"></div>
+        <div id="c-custo" class="g2d"></div>
+        <div id="c-nd" class="g2d"></div>
+      </div>
+      <p class="nota" id="info-curvas"></p>
+    </div>
+  </section>
+
+  <section id="vista-relacao" class="aba larga" hidden>
+    <div class="bloco">
+      <h2>Relação entre os objetivos</h2>
+      <p>À esquerda, o front de referência (união das execuções do estágio principal) visto par a par, colorido pelo algoritmo que encontrou cada solução. À direita, a correlação de Spearman entre os objetivos nesse front e como ela evolui ao longo das gerações (mediana entre sementes). Valores perto de ±1 indicam objetivos que andam juntos, isto é, que não conflitam de verdade.</p>
+      <div class="grid2">
+        <div id="splom" class="gsplom"></div>
+        <div>
+          <div id="rho-heat" style="height: 280px"></div>
+          <div id="rho-evo" style="height: 290px"></div>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
 <script>
 /*__DADOS__*/
 (function () {
+  const avisar = msg => { const a = document.getElementById('aviso'); a.textContent = msg; a.hidden = false; };
+  const faltam = [['L', 'Leaflet'], ['Plotly', 'Plotly']].filter(([g]) => typeof window[g] === 'undefined').map(([, n]) => n);
+  if (faltam.length) {
+    avisar(`Não foi possível carregar ${faltam.join(' nem ')} (bibliotecas de mapa e gráficos), por isso o mapa e os gráficos ficam vazios. ` +
+      'Esta página precisa de internet e de um navegador comum: abra o arquivo pais_pareto.html no Chrome ou no Edge (clique duplo no arquivo). ' +
+      'Visualizadores de arquivo embutidos em editores e aplicativos bloqueiam scripts externos.');
+    return;
+  }
+  window.addEventListener('error', ev => avisar(`Erro ao montar a página: ${ev.message}`));
   const S = DADOS.solucoes, E = DADOS.enlaces;
-  const cand = Object.fromEntries(DADOS.candidatas.map(c => [c.id, c]));
+  const EVO = (typeof EVOLUCAO !== 'undefined' && EVOLUCAO) ? EVOLUCAO : null;
   const refs = Object.fromEntries(S.filter(s => s.ref).map(s => [s.ref, s]));
   const base = refs.pais, tcc = refs.tcc;
   const fmt = (v, d = 0) => v.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
   const bi = v => 'R$ ' + fmt(v / 1e9, 2) + ' bi';
   const mi = v => fmt(v / 1e6, 2) + ' mi hab.';
   const pct = (v, r) => (r === 0 ? '' : (v >= r ? '+' : '') + fmt(100 * (v - r) / r, 1) + '%');
-  document.getElementById('titulo').textContent = DADOS.meta.titulo;
-  document.getElementById('subtitulo').textContent =
-    `${DADOS.meta.n_front} topologias não dominadas (${DADOS.meta.fonte}) + 3 referências · ` +
-    `${DADOS.meta.n_candidatas} comunidades candidatas · alcance ${DADOS.meta.alcance_km} km · gerado em ${DADOS.meta.gerado_em}. ` +
-    `Clique num ponto para ver a topologia no mapa.`;
+  const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
+  const el = id => document.getElementById(id);
+  const COR_REF = { pais: '#f59e0b', tcc: '#ef4444', mst: '#38bdf8' };
+  const SIMB_2D = { pais: 'square', tcc: 'star', mst: 'diamond' };
+  const SIMB_3D = { pais: 'square', tcc: 'cross', mst: 'diamond' };
+  const NOME_REF = { pais: 'PAIS sem expansão', tcc: 'Heurística do TCC', mst: 'Árvore mínima (MST)' };
+  const cfg = { displayModeBar: false, responsive: true };
+  const resize = g => Plotly.Plots.resize(typeof g === 'string' ? el(g) : g);
+  const eixo = t => ({ title: { text: t }, gridcolor: '#2a3832', zeroline: false });
+  const eixo3 = t => ({ title: { text: t }, gridcolor: '#2a3832', backgroundcolor: 'rgba(0,0,0,0)', showbackground: false, zeroline: false });
+  const basePlot = { paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#e4ece8', size: 11 }, hovermode: 'closest' };
+
+  el('titulo').textContent = DADOS.meta.titulo;
+  const nTot = DADOS.meta.n_total && DADOS.meta.n_total > DADOS.meta.n_front
+    ? ` representativas de ${DADOS.meta.n_total} não dominadas` : ' não dominadas';
+  el('subtitulo').textContent =
+    `${DADOS.meta.n_front} topologias${nTot} (${DADOS.meta.fonte}) + 3 referências · ` +
+    `${DADOS.meta.n_candidatas} comunidades candidatas · alcance ${DADOS.meta.alcance_km} km · gerado em ${DADOS.meta.gerado_em}.`;
 
   // ---------- mapa ----------
   const mapa = L.map('mapa', { preferCanvas: true, zoomControl: true }).setView([-4.5, -60], 5);
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+  const ladrilhos = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
     { attribution: 'Tiles &copy; Esri, DeLorme, NAVTEQ', maxZoom: 16 }).addTo(mapa);
+  let ladrilhosOk = 0, ladrilhosErro = 0;
+  ladrilhos.on('tileload', () => { ladrilhosOk++; });
+  ladrilhos.on('tileerror', () => {
+    if (++ladrilhosErro >= 4 && ladrilhosOk === 0) avisar('O fundo do mapa (ladrilhos Esri) não carregou: verifique a conexão com a internet. ' +
+      'A rede PAIS e as topologias continuam desenhadas sobre o fundo escuro.');
+  });
   window.mapa = mapa;
   setTimeout(() => mapa.invalidateSize(), 300);
   window.addEventListener('resize', () => mapa.invalidateSize());
@@ -133,11 +250,14 @@ aside { overflow-y: auto; border-right: 1px solid var(--borda); padding: 8px 10p
                    : { color: '#6b7280', weight: 1.5, fillColor: '#6b7280', fillOpacity: 0.15 };
   }
 
-  // ---------- gráficos ----------
+  // ---------- front em 2D (dois gráficos) ----------
   const front = S.filter(s => !s.ref);
   const maxImp = Math.max(...S.map(s => s.impacto), 1);
   const tam = s => 7 + 16 * s.impacto / maxImp;
-  const estilosRef = { pais: ['square', '#f59e0b'], tcc: ['star', '#ef4444'], mst: ['diamond', '#38bdf8'] };
+  function rotuloCurto(s) {
+    return `<b>${s.rotulo}</b><br>${bi(s.custo)} · ${fmt(s.impacto)} km · ${mi(s.pop)} · λ₂ ${fmt(s.robustez, 4)}<br>` +
+           `${s.n_enlaces} enlaces · ${s.servidas.length}/${DADOS.meta.n_candidatas} comunidades`;
+  }
   function traces(xf, yf, corf, corTitulo, escala) {
     const t = [{
       x: front.map(xf), y: front.map(yf), customdata: front.map(s => s.id), mode: 'markers', type: 'scatter',
@@ -146,33 +266,66 @@ aside { overflow-y: auto; border-right: 1px solid var(--borda); padding: 8px 10p
                 colorbar: { title: { text: corTitulo, side: 'right' }, thickness: 10, len: 0.8, tickfont: { size: 10 } },
                 line: { color: '#ffffff', width: front.map(() => 0.4) }, opacity: 0.9 }
     }];
-    for (const [ref, [simb, cor]] of Object.entries(estilosRef)) {
+    for (const ref of Object.keys(COR_REF)) {
       const s = refs[ref]; if (!s) continue;
       t.push({ x: [xf(s)], y: [yf(s)], customdata: [s.id], mode: 'markers', type: 'scatter', name: s.rotulo,
                hovertemplate: '%{text}<extra></extra>', text: [rotuloCurto(s)],
-               marker: { symbol: simb, size: 15, color: cor, line: { color: '#111827', width: 1 } } });
+               marker: { symbol: SIMB_2D[ref], size: 15, color: COR_REF[ref], line: { color: '#111827', width: 1 } } });
     }
     return t;
   }
-  function rotuloCurto(s) {
-    return `<b>${s.rotulo}</b><br>${bi(s.custo)} · ${fmt(s.impacto)} km · ${mi(s.pop)} · λ₂ ${fmt(s.robustez, 4)}<br>` +
-           `${s.n_enlaces} enlaces · ${s.servidas.length}/${DADOS.meta.n_candidatas} comunidades`;
-  }
-  const layout = (xt, yt) => ({
-    paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#e4ece8', size: 11 },
-    margin: { l: 52, r: 10, t: 10, b: 40 }, showlegend: false, hovermode: 'closest',
-    xaxis: { title: { text: xt }, gridcolor: '#2a3832', zeroline: false },
-    yaxis: { title: { text: yt }, gridcolor: '#2a3832', zeroline: false },
+  const layout2d = (xt, yt) => Object.assign({}, basePlot, {
+    margin: { l: 52, r: 10, t: 10, b: 40 }, showlegend: false,
+    xaxis: eixo(xt), yaxis: eixo(yt),
   });
-  const cfg = { displayModeBar: false, responsive: true };
   Plotly.newPlot('g1', traces(s => s.custo / 1e9, s => s.pop / 1e6, s => s.robustez, 'robustez', 'Viridis'),
-                 layout('Custo total (R$ bilhões)', 'População atendida (mi hab.)'), cfg);
+                 layout2d('Custo total (R$ bilhões)', 'População atendida (mi hab.)'), cfg);
   Plotly.newPlot('g2', traces(s => s.impacto / 1e3, s => s.robustez, s => s.pop / 1e6, 'população (mi)', 'Plasma'),
-                 layout('Cabo novo (mil km)', 'Robustez (λ₂ normalizado)'), cfg);
-  ['g1', 'g2'].forEach(id => document.getElementById(id).on('plotly_click', ev => selecionar(ev.points[0].customdata)));
+                 layout2d('Cabo novo (mil km)', 'Robustez (λ₂ normalizado)'), cfg);
+  ['g1', 'g2'].forEach(id => el(id).on('plotly_click', ev => selecionar(ev.points[0].customdata)));
 
-  // ---------- seleção ----------
+  // ---------- front em 3D (criado ao abrir a aba) ----------
+  let g3Pronto = false;
+  function criarG3() {
+    const t3 = [{
+      x: front.map(s => s.custo / 1e9), y: front.map(s => s.pop / 1e6), z: front.map(s => s.robustez),
+      customdata: front.map(s => s.id), type: 'scatter3d', mode: 'markers', name: 'front',
+      text: front.map(s => rotuloCurto(s)), hovertemplate: '%{text}<extra></extra>',
+      marker: { size: 4, color: front.map(s => s.impacto / 1e3), colorscale: 'Plasma', showscale: true,
+                colorbar: { title: { text: 'cabo novo (mil km)', side: 'right' }, thickness: 10, len: 0.6, tickfont: { size: 10 } },
+                line: { color: '#ffffff', width: front.map(() => 0) }, opacity: 0.9 }
+    }];
+    for (const ref of Object.keys(COR_REF)) {
+      const s = refs[ref]; if (!s) continue;
+      t3.push({ x: [s.custo / 1e9], y: [s.pop / 1e6], z: [s.robustez], customdata: [s.id], type: 'scatter3d', mode: 'markers',
+                name: s.rotulo, text: [rotuloCurto(s)], hovertemplate: '%{text}<extra></extra>',
+                marker: { symbol: SIMB_3D[ref], size: 7, color: COR_REF[ref], line: { color: '#111827', width: 1 } } });
+    }
+    Plotly.newPlot('g3', t3, Object.assign({}, basePlot, {
+      margin: { l: 0, r: 0, t: 26, b: 0 }, showlegend: false, uirevision: 'fixo',
+      title: { text: 'Os 4 objetivos: eixos custo, população e robustez; cor = cabo novo', font: { size: 12 } },
+      scene: { xaxis: eixo3('Custo (R$ bi)'), yaxis: eixo3('População (mi)'), zaxis: eixo3('Robustez λ₂'),
+               camera: { eye: { x: 1.6, y: -1.7, z: 0.9 } } },
+    }), cfg);
+    el('g3').on('plotly_click', ev => selecionar(ev.points[0].customdata));
+    g3Pronto = true;
+    if (atual !== null) destacar(atual);
+  }
+  function modo3d(ligado) {
+    el('vista-front').classList.toggle('modo-3d', ligado);
+    el('g1').hidden = ligado; el('g2').hidden = ligado; el('g3').hidden = !ligado;
+    el('desc-front').textContent = ligado
+      ? 'Os quatro objetivos num gráfico só: custo, população e robustez nos eixos e cabo novo na cor. Gire com o mouse; clique num ponto para ver a topologia no mapa.'
+      : 'Cada ponto é uma topologia de expansão (um mapa). Acima, custo × população com a robustez na cor; abaixo, cabo novo × robustez com a população na cor; o marcador cresce com o cabo novo. Clique num ponto para ver a topologia no mapa.';
+  }
+
+  // ---------- seleção de uma topologia ----------
   let atual = null;
+  function destacar(id) {
+    const larg = front.map(f => f.id === id ? 3 : 0.4);
+    ['g1', 'g2'].forEach(g => Plotly.restyle(g, { 'marker.line.width': [larg] }, [0]));
+    if (g3Pronto) Plotly.restyle('g3', { 'marker.line.width': [front.map(f => f.id === id ? 4 : 0)] }, [0]);
+  }
   function selecionar(id) {
     const s = S[id]; atual = id;
     camadaEnlaces.clearLayers();
@@ -185,36 +338,233 @@ aside { overflow-y: auto; border-right: 1px solid var(--borda); padding: 8px 10p
     });
     const servidas = new Set(s.servidas);
     for (const [id2, m] of Object.entries(marcadores)) m.setStyle(estiloCand(servidas.has(id2)));
-    // cartão
-    document.getElementById('c-rotulo').textContent = s.rotulo + (s.ref ? '' : ` (ponto ${id + 1} de ${S.length}, por custo)`);
+    el('c-rotulo').textContent = s.rotulo + (s.ref ? '' : ` (ponto ${id + 1} de ${S.length}, por custo)`);
     const nRio = s.genes.filter(g => E[g].tipo === 'cand_pais').length;
-    document.getElementById('c-custo').textContent = bi(s.custo);
-    document.getElementById('c-custo-d').textContent = `${pct(s.custo, base.custo)} vs PAIS puro · ${pct(s.custo, tcc.custo)} vs TCC`;
-    document.getElementById('c-impacto').textContent = fmt(s.impacto) + ' km';
-    document.getElementById('c-impacto-d').textContent = `${s.n_enlaces} enlaces: ${nRio} pelo rio, ${s.n_enlaces - nRio} entre comunidades`;
-    document.getElementById('c-pop').textContent = mi(s.pop);
-    document.getElementById('c-pop-d').textContent = `${fmt(s.pop - base.pop)} hab. a mais que o PAIS puro · ${pct(s.pop, tcc.pop)} vs TCC`;
-    document.getElementById('c-rob').textContent = fmt(s.robustez, 4);
-    document.getElementById('c-rob-d').textContent = `PAIS puro ${fmt(base.robustez, 4)} · TCC ${fmt(tcc.robustez, 4)}`;
+    el('c-custo').textContent = bi(s.custo);
+    el('c-custo-d').textContent = `${pct(s.custo, base.custo)} vs PAIS puro · ${pct(s.custo, tcc.custo)} vs TCC`;
+    el('c-impacto').textContent = fmt(s.impacto) + ' km';
+    el('c-impacto-d').textContent = `${s.n_enlaces} enlaces: ${nRio} pelo rio, ${s.n_enlaces - nRio} entre comunidades`;
+    el('c-pop').textContent = mi(s.pop);
+    el('c-pop-d').textContent = `${fmt(s.pop - base.pop)} hab. a mais que o PAIS puro · ${pct(s.pop, tcc.pop)} vs TCC`;
+    el('c-rob').textContent = fmt(s.robustez, 4);
+    el('c-rob-d').textContent = `PAIS puro ${fmt(base.robustez, 4)} · TCC ${fmt(tcc.robustez, 4)}`;
     const nao = DADOS.candidatas.map(c => c.id).filter(c => !servidas.has(c));
-    document.getElementById('c-lista').innerHTML =
+    el('c-lista').innerHTML =
       `<b>${s.servidas.length} de ${DADOS.meta.n_candidatas} comunidades atendidas:</b> ${s.servidas.join(', ') || 'nenhuma'}` +
       (nao.length ? `<br><span class="nao">Fora desta topologia (${nao.length}): ${nao.join(', ')}</span>` : '');
-    // destaque no front
-    const larg = front.map(f => f.id === id ? 3 : 0.4);
-    ['g1', 'g2'].forEach(g => Plotly.restyle(g, { 'marker.line.width': [larg] }, [0]));
+    destacar(id);
   }
   const ir = (ref) => refs[ref] && selecionar(refs[ref].id);
-  document.getElementById('b-pais').onclick = () => ir('pais');
-  document.getElementById('b-tcc').onclick = () => ir('tcc');
-  document.getElementById('b-mst').onclick = () => ir('mst');
-  document.getElementById('b-ant').onclick = () => selecionar(atual === null ? 0 : Math.max(0, atual - 1));
-  document.getElementById('b-prox').onclick = () => selecionar(atual === null ? 0 : Math.min(S.length - 1, atual + 1));
+  el('b-pais').onclick = () => ir('pais');
+  el('b-tcc').onclick = () => ir('tcc');
+  el('b-mst').onclick = () => ir('mst');
+  el('b-ant').onclick = () => selecionar(atual === null ? 0 : Math.max(0, atual - 1));
+  el('b-prox').onclick = () => selecionar(atual === null ? 0 : Math.min(S.length - 1, atual + 1));
+
+  // ---------- evolução da busca (abas criadas na primeira abertura) ----------
+  const ALG = EVO ? EVO.algoritmos : [];
+  function legendaAlg(id) {
+    el(id).innerHTML = ALG.map(a => `<span><i style="background:${a.cor}"></i>${a.nome}</span>`).join('');
+  }
+  function infoEvo() {
+    const m = EVO.meta;
+    return `${ALG.length} algoritmos · ${m.n_sementes} sementes cada · ${fmt(m.n_evals)} avaliações por execução · ` +
+           `população ${m.pop} · alcance ${m.alcance_km} km · front de referência com ${fmt(m.n_ref)} soluções · ` +
+           `gerado em ${m.gerado_em}. Estratégias escolhidas na triagem: ` +
+           ALG.map(a => `${a.nome} (${a.estrategia}; execução representativa = semente ${a.semente_rep})`).join('; ') + '.';
+  }
+  let faixas = null;
+  function faixasGlobais() {
+    if (faixas) return faixas;
+    const todos = [].concat(...ALG.map(a => [].concat(...EVO.frames[a.id].F)), Object.values(EVO.refs));
+    const minmax = k => { const v = todos.map(p => p[k]); return [Math.min(...v), Math.max(...v)]; };
+    const pad = (r, f = 0.05) => [r[0] - (r[1] - r[0]) * f, r[1] + (r[1] - r[0]) * f];
+    faixas = { custo: pad(minmax(0).map(v => v / 1e9)), pop: pad(minmax(2).map(v => v / 1e6)),
+               rob: pad(minmax(3)), cabo: minmax(1).map(v => v / 1e3) };
+    return faixas;
+  }
+  function tracoRefs3d() {
+    const ks = Object.keys(EVO.refs);
+    return { type: 'scatter3d', mode: 'markers', x: ks.map(k => EVO.refs[k][0] / 1e9), y: ks.map(k => EVO.refs[k][2] / 1e6),
+             z: ks.map(k => EVO.refs[k][3]), text: ks.map(k => NOME_REF[k] || k), hovertemplate: '%{text}<extra></extra>',
+             marker: { size: 6, symbol: ks.map(k => SIMB_3D[k] || 'circle'), color: ks.map(k => COR_REF[k] || '#9ca3af'),
+                       line: { color: '#111827', width: 1 } }, showlegend: false };
+  }
+
+  function criarGeracao() {
+    legendaAlg('leg-geracao');
+    el('info-geracao').textContent = infoEvo();
+    const fx = faixasGlobais(), divs = [];
+    ALG.forEach(a => {
+      const fr = EVO.frames[a.id];
+      const div = document.createElement('div'); div.className = 'g3d-evo'; el('unificado').appendChild(div); divs.push(div);
+      const traco = F => ({
+        type: 'scatter3d', mode: 'markers', x: F.map(p => p[0] / 1e9), y: F.map(p => p[2] / 1e6), z: F.map(p => p[3]),
+        marker: { size: 3.2, color: F.map(p => p[1] / 1e3), colorscale: 'Plasma', cmin: fx.cabo[0], cmax: fx.cabo[1],
+                  colorbar: { title: { text: 'cabo (mil km)' }, thickness: 9, len: 0.6, tickfont: { size: 9 } }, opacity: 0.9 },
+        hovertemplate: 'custo R$ %{x:.2f} bi<br>população %{y:.2f} mi<br>robustez %{z:.4f}<br>cabo %{marker.color:.1f} mil km<extra></extra>',
+      });
+      const ult = fr.F.length - 1;
+      const frames = fr.gens.map((g, i) => ({ name: String(g), data: [traco(fr.F[i])], traces: [0] }));
+      const passos = fr.gens.map(g => ({ method: 'animate', label: String(g),
+        args: [[String(g)], { mode: 'immediate', frame: { duration: 0, redraw: true }, transition: { duration: 0 } }] }));
+      const layout = Object.assign({}, basePlot, {
+        title: { text: `${a.nome} · geração <b>${fr.gens[ult]}</b>`, font: { size: 13, color: a.cor } },
+        margin: { l: 0, r: 0, t: 36, b: 0 }, uirevision: 'fixo', showlegend: false,
+        scene: { xaxis: Object.assign(eixo3('Custo (R$ bi)'), { range: fx.custo }),
+                 yaxis: Object.assign(eixo3('População (mi)'), { range: fx.pop }),
+                 zaxis: Object.assign(eixo3('Robustez λ₂'), { range: fx.rob }),
+                 aspectmode: 'cube', camera: { eye: { x: 1.25, y: -1.35, z: 0.7 } } },
+        sliders: [{ active: ult, pad: { t: 4 }, currentvalue: { prefix: 'geração ', font: { size: 11 } }, len: 0.78, x: 0.02,
+                    font: { size: 9 }, steps: passos }],
+        updatemenus: [{ type: 'buttons', showactive: false, x: 0.86, y: -0.02, xanchor: 'left', pad: { t: 0 },
+          buttons: [{ label: '▶', method: 'animate', args: [null, { fromcurrent: true, mode: 'immediate', frame: { duration: 120, redraw: true }, transition: { duration: 0 } }] },
+                    { label: '❚❚', method: 'animate', args: [[null], { mode: 'immediate', frame: { duration: 0, redraw: false } }] }] }],
+      });
+      Plotly.newPlot(div, [traco(fr.F[ult]), tracoRefs3d()], layout, cfg).then(() => {
+        Plotly.addFrames(div, frames);
+        div.on('plotly_animated', () => {
+          const sl = div._fullLayout.sliders[0];
+          Plotly.relayout(div, { 'title.text': `${a.nome} · geração <b>${sl.steps[sl.active].label}</b>` });
+        });
+      });
+    });
+    return divs;
+  }
+
+  function criarTrilha() {
+    legendaAlg('leg-trilha');
+    const fx = faixasGlobais(), divs = [];
+    ALG.forEach(a => {
+      const fr = EVO.frames[a.id];
+      const div = document.createElement('div'); div.className = 'g3d-evo'; el('trilha').appendChild(div); divs.push(div);
+      const x = [], y = [], z = [];
+      fr.gens.forEach((g, i) => fr.F[i].forEach(p => { x.push(p[0] / 1e9); y.push(p[2] / 1e6); z.push(g); }));
+      Plotly.newPlot(div, [{
+        type: 'scatter3d', mode: 'markers', x, y, z,
+        marker: { size: 2.4, color: z, colorscale: 'Viridis', opacity: 0.85,
+                  colorbar: { title: { text: 'geração' }, thickness: 9, len: 0.6, tickfont: { size: 9 } } },
+        hovertemplate: 'geração %{z}<br>custo R$ %{x:.2f} bi<br>população %{y:.2f} mi<extra></extra>',
+      }], Object.assign({}, basePlot, {
+        title: { text: `${a.nome} (semente ${fr.semente})`, font: { size: 13, color: a.cor } },
+        margin: { l: 0, r: 0, t: 36, b: 0 },
+        scene: { xaxis: Object.assign(eixo3('Custo (R$ bi)'), { range: fx.custo }),
+                 yaxis: Object.assign(eixo3('População (mi)'), { range: fx.pop }),
+                 zaxis: Object.assign(eixo3('Geração (log)'), { type: 'log' }),
+                 aspectmode: 'cube', camera: { eye: { x: 1.3, y: -1.3, z: 0.65 } } },
+      }), cfg);
+    });
+    return divs;
+  }
+
+  function criarCurvas() {
+    el('info-curvas').textContent = infoEvo();
+    function curva(id, titulo, ytitulo, series, esc = 1, extras = []) {
+      const tr = [];
+      ALG.forEach(a => {
+        const c = EVO.curvas[a.id];
+        series.forEach(([k, dash, suf]) => {
+          const s = c[k];
+          tr.push({ x: c.gen, y: s.q1.map(v => v / esc), mode: 'lines', line: { width: 0 }, hoverinfo: 'skip', showlegend: false });
+          tr.push({ x: c.gen, y: s.q3.map(v => v / esc), mode: 'lines', line: { width: 0 }, fill: 'tonexty',
+                    fillcolor: rgba(a.cor, 0.16), hoverinfo: 'skip', showlegend: false });
+          tr.push({ x: c.gen, y: s.med.map(v => v / esc), mode: 'lines', name: a.nome + suf,
+                    line: { color: a.cor, width: 2, dash }, hovertemplate: `${a.nome}${suf}: %{y:.4g}<extra>geração %{x}</extra>` });
+        });
+      });
+      Plotly.newPlot(id, tr.concat(extras), Object.assign({}, basePlot, {
+        title: { text: titulo, font: { size: 12 } }, margin: { l: 50, r: 10, t: 34, b: 40 },
+        showlegend: id === 'c-hv' || id === 'c-custo',
+        legend: { font: { size: 9 }, x: 0.02, y: id === 'c-custo' ? 0.98 : 0.02, bgcolor: 'rgba(22,32,28,.7)' },
+        xaxis: eixo('Geração'), yaxis: eixo(ytitulo),
+      }), cfg);
+      return el(id);
+    }
+    const gens = EVO.curvas[ALG[0].id].gen, gx = [gens[0], gens[gens.length - 1]];
+    const linhaRef = (k, nome) => ({ x: gx, y: [EVO.refs[k][0] / 1e9, EVO.refs[k][0] / 1e9], mode: 'lines', name: nome,
+                                     line: { color: COR_REF[k], width: 1.2, dash: 'dot' }, hoverinfo: 'name' });
+    return [
+      curva('c-hv', 'Hipervolume (4 objetivos)', 'HV', [['hv', 'solid', '']]),
+      curva('c-hv2', 'Hipervolume de custo × população', 'HV 2D', [['hv2', 'solid', '']]),
+      curva('c-custo', 'Custo para 50% (cheia) e 90% (tracejada) do ganho de população do TCC', 'R$ bilhões',
+            [['custo_50', 'solid', ' · 50%'], ['custo_90', 'dash', ' · 90%']], 1e9,
+            [linhaRef('mst', 'MST (100% do ganho)'), linhaRef('tcc', 'TCC (100% do ganho)')]),
+      curva('c-nd', 'Soluções não dominadas na população', 'nº', [['n_nd', 'solid', '']]),
+    ];
+  }
+
+  function criarRelacao() {
+    const F = EVO.final.F, cores = {}, nomes = {};
+    ALG.forEach(a => { cores[a.id] = a.cor; nomes[a.id] = a.nome; });
+    const esc = [1e9, 1e3, 1e6, 1];
+    Plotly.newPlot('splom', [{
+      type: 'splom', text: EVO.final.origem.map(o => nomes[o] || o),
+      dimensions: EVO.final.nomes.map((n, k) => ({ label: n, values: F.map(p => p[k] / esc[k]) })),
+      marker: { size: 3, opacity: 0.6, color: EVO.final.origem.map(o => cores[o] || '#9ca3af') },
+      diagonal: { visible: false }, showupperhalf: false, hovertemplate: '%{text}<extra></extra>',
+    }], Object.assign({}, basePlot, { title: { text: `Front de referência (${fmt(F.length)} soluções), par a par`, font: { size: 12 } },
+      margin: { l: 60, r: 10, t: 34, b: 50 }, dragmode: 'select' }), cfg);
+    const curtos = ['custo', 'cabo', 'população', 'robustez'];
+    Plotly.newPlot('rho-heat', [{
+      type: 'heatmap', z: EVO.final.rho, x: curtos, y: curtos, zmin: -1, zmax: 1, colorscale: 'RdBu',
+      text: EVO.final.rho.map(r => r.map(v => v.toFixed(2))), texttemplate: '%{text}', showscale: false,
+      hovertemplate: '%{y} × %{x}: ρ = %{z:.2f}<extra></extra>',
+    }], Object.assign({}, basePlot, { title: { text: 'Spearman entre os objetivos (front de referência)', font: { size: 12 } },
+      margin: { l: 70, r: 10, t: 34, b: 40 }, yaxis: { autorange: 'reversed' } }), cfg);
+    const pares = Object.keys(EVO.curvas[ALG[0].id].rho);
+    const dashes = ['solid', 'dash', 'dot', 'dashdot', 'longdash', 'longdashdot'];
+    const evo = [];
+    ALG.forEach((a, ia) => pares.forEach((p, ip) => evo.push({
+      x: EVO.curvas[a.id].gen, y: EVO.curvas[a.id].rho[p], mode: 'lines', name: `${a.nome}: ${p}`,
+      line: { color: a.cor, width: 1.5, dash: dashes[ip % dashes.length] }, visible: ia === 0 ? true : 'legendonly',
+      hovertemplate: `${a.nome} · ${p}: %{y:.2f}<extra>geração %{x}</extra>`,
+    })));
+    Plotly.newPlot('rho-evo', evo, Object.assign({}, basePlot, {
+      title: { text: 'Spearman por par ao longo das gerações (clique na legenda para trocar o algoritmo)', font: { size: 12 } },
+      margin: { l: 50, r: 10, t: 34, b: 40 }, legend: { font: { size: 8 }, orientation: 'h', y: -0.25 },
+      xaxis: eixo('Geração'), yaxis: Object.assign(eixo('ρ'), { range: [-1.05, 1.05] }),
+    }), cfg);
+    return ['splom', 'rho-heat', 'rho-evo'].map(el);
+  }
+
+  // ---------- abas ----------
+  const umaVez = criar => { let plots = null; return () => { if (plots === null) plots = criar() || []; else plots.forEach(resize); }; };
+  const abas = {
+    front: { vista: 'vista-front', mostrar() { modo3d(false); resize('g1'); resize('g2'); mapa.invalidateSize(); } },
+    '3d': { vista: 'vista-front', mostrar() { modo3d(true); if (g3Pronto) resize('g3'); else criarG3(); mapa.invalidateSize(); } },
+  };
+  if (EVO) {
+    Object.assign(abas, {
+      geracao: { vista: 'vista-geracao', mostrar: umaVez(criarGeracao) },
+      trilha: { vista: 'vista-trilha', mostrar: umaVez(criarTrilha) },
+      curvas: { vista: 'vista-curvas', mostrar: umaVez(criarCurvas) },
+      relacao: { vista: 'vista-relacao', mostrar: umaVez(criarRelacao) },
+    });
+  } else {
+    document.querySelectorAll('#abas [data-evo]').forEach(b => { b.hidden = true; });
+  }
+  let abaAtual = null;
+  function ativar(nome) {
+    const a = abas[nome]; if (!a || nome === abaAtual) return;
+    abaAtual = nome;
+    document.querySelectorAll('#abas button').forEach(b => b.classList.toggle('ativa', b.dataset.aba === nome));
+    document.querySelectorAll('main > .aba').forEach(v => { v.hidden = v.id !== a.vista; });
+    a.mostrar();
+    if (location.hash.slice(1) !== nome) {
+      try { history.replaceState(null, '', '#' + nome); } catch (e) { location.hash = nome; }
+    }
+  }
+  document.querySelectorAll('#abas button').forEach(b => { b.onclick = () => ativar(b.dataset.aba); });
+  window.addEventListener('hashchange', () => ativar(location.hash.slice(1)));
   document.addEventListener('keydown', ev => {
-    if (ev.key === 'ArrowLeft') document.getElementById('b-ant').click();
-    if (ev.key === 'ArrowRight') document.getElementById('b-prox').click();
+    if (!abas[abaAtual] || abas[abaAtual].vista !== 'vista-front') return;
+    if (ev.key === 'ArrowLeft') el('b-ant').click();
+    if (ev.key === 'ArrowRight') el('b-prox').click();
   });
+
   ir('tcc');
+  const inicial = location.hash.slice(1);
+  ativar(abas[inicial] ? inicial : 'front');
 })();
 </script>
 </body>
