@@ -31,6 +31,7 @@ import numpy as np
 import pandas as pd
 
 import config
+from analysis.evolutionary import history as H
 from analysis.evolutionary import indicators as ind
 from analysis.evolutionary.experiment import (ALGORITMOS, CRUZAMENTOS,
                                               INICIALIZACOES, executar)
@@ -43,6 +44,9 @@ ESTAGIOS = {   # as sementes da triagem (0-9) ficam fora dos estágios de compar
     'triagem':    dict(alcances=(150,), sementes=10, semente_inicial=0, configs='todas'),
     'principal':  dict(alcances=(150,), sementes=30, semente_inicial=100, configs='melhores'),
     'instancias': dict(alcances=(100, 200), sementes=30, semente_inicial=100, configs='melhores'),
+    # protocolo v2 (fluvial + impacto ponderado): mesma inicialização para os três
+    'v2_semeada':   dict(alcances=(150, 100, 200), sementes=30, semente_inicial=100, configs='semeada'),
+    'v2_aleatoria': dict(alcances=(150,), sementes=30, semente_inicial=100, configs='aleatoria'),
 }
 INDICADORES = ['hv', 'igd_plus', 'spacing', 'max_spread']
 MAIOR_MELHOR = {'hv': True, 'igd_plus': False, 'spacing': False, 'max_spread': True}
@@ -69,6 +73,8 @@ def configs_do_estagio(estagio, out_dir):
     """(algoritmo, cruzamento, inicialização) de cada configuração do estágio."""
     if ESTAGIOS[estagio]['configs'] == 'todas':
         return list(itertools.product(ALGORITMOS, CRUZAMENTOS, INICIALIZACOES))
+    if ESTAGIOS[estagio]['configs'] in INICIALIZACOES:
+        return [(a, 'uniforme', ESTAGIOS[estagio]['configs']) for a in ALGORITMOS]
     with open(os.path.join(out_dir, 'triagem_melhores.json'), encoding='utf-8') as fh:
         melhores = json.load(fh)
     return [(a, m['cruzamento'], m['inicializacao']) for a, m in melhores.items()]
@@ -82,12 +88,13 @@ def rodar_um(tarefa):
         return destino, 0.0
     prob, df, E = problema(alcance)
     X0 = populacao_inicial(E, df, POP, seed, semeada=(init == 'semeada'))
-    r = executar(prob, X0, algo, cruz, n_evals, seed)
+    r = executar(prob, X0, algo, cruz, n_evals, seed, historico=True)
     os.makedirs(os.path.dirname(destino), exist_ok=True)
     np.savez_compressed(destino, X=r['X'], F=r['F'], X_bruto=r['X_bruto'],
                         F_bruto=r['F_bruto'], tempo=r['tempo'], n_gen=r['n_gen'],
                         algoritmo=algo, cruzamento=cruz, inicializacao=init,
-                        semente=seed, alcance=alcance, n_evals=n_evals)
+                        semente=seed, alcance=alcance, n_evals=n_evals,
+                        **H.empacotar(r['hist']))
     return destino, r['tempo']
 
 

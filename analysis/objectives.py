@@ -45,8 +45,11 @@ def custo(G):
 
 
 def impacto_ambiental(G):
-    """GAMMA * km de cabo novo (expansão). Minimizar."""
-    return config.GAMMA_AMBIENTAL * km_fibra(G, origem='expansao')
+    """GAMMA * km de cabo novo ponderado pela sensibilidade do corredor (atributo km_amb;
+    sem ele, km simples). Minimizar."""
+    return config.GAMMA_AMBIENTAL * float(sum(d.get('km_amb', d.get('km', 0.0))
+                                              for _, _, d in G.edges(data=True)
+                                              if d.get('origem') == 'expansao'))
 
 
 def servida(G):

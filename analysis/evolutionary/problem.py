@@ -32,6 +32,7 @@ class PAISProblem(ElementwiseProblem):
         self._u = self.E_cand['u'].to_numpy()
         self._v = self.E_cand['v'].to_numpy()
         self._km = self.E_cand['km'].to_numpy(dtype=float)
+        self._km_amb = (self.E_cand['km_amb'] if 'km_amb' in self.E_cand else self.E_cand['km']).to_numpy(dtype=float)
         super().__init__(n_var=len(self.E_cand), n_obj=4, n_ieq_constr=0,
                          xl=0, xu=1, vtype=bool, **kwargs)
 
@@ -43,7 +44,8 @@ class PAISProblem(ElementwiseProblem):
             for n in (self._u[g], self._v[g]):
                 if n not in G:
                     G.add_node(n, pop=self.pop_cand[n], papel='candidata')
-            G.add_edge(self._u[g], self._v[g], km=self._km[g], origem='expansao')
+            G.add_edge(self._u[g], self._v[g], km=self._km[g], km_amb=self._km_amb[g],
+                       origem='expansao')
         return G
 
     def objetivos_brutos(self, x):

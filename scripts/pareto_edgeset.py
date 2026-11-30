@@ -47,14 +47,15 @@ from analysis.evolutionary.seeds import genes_da_topologia, genes_mst
 
 ALCANCE = 150
 SEMENTE_INICIAL, N_SEMENTES = 100, 30
-DIR_PARETO = config.output('pareto')
+DIR_PARETO = config.output('pareto')   # execuções binárias; --pareto troca (só no processo principal)
+ESTAGIO = 'principal'                  # estágio binário de referência; --estagio troca
 METRICAS = ['hv', 'igd_plus', 'spacing', 'max_spread']
 NOMES = {'nsga2': 'NSGA-II', 'nsga3': 'NSGA-III', 'moead': 'MOEA/D'}
 
 
 def estrategias():
     """(algoritmo, cruzamento binário, inicialização) do estágio principal."""
-    return pe.configs_do_estagio('principal', DIR_PARETO)
+    return pe.configs_do_estagio(ESTAGIO, DIR_PARETO)
 
 
 def caminho_edgeset(out_dir, algo, init, seed):
@@ -266,13 +267,18 @@ def escrever_resumo(out_dir, tab, resumo, testes, cov_t, n_ref):
 
 
 def main():
+    global DIR_PARETO, ESTAGIO
     ap = argparse.ArgumentParser()
     ap.add_argument('--procs', type=int, default=3)
     ap.add_argument('--consolidar', action='store_true', help='só consolida, sem rodar')
     ap.add_argument('--n-evals', type=int, default=pe.N_EVALS)
     ap.add_argument('--sementes', type=int, default=N_SEMENTES)
-    ap.add_argument('--out', default=os.path.join(DIR_PARETO, 'edgeset'))
+    ap.add_argument('--pareto', default=DIR_PARETO, help='pasta das execuções binárias')
+    ap.add_argument('--estagio', default=ESTAGIO, help='estágio binário de referência')
+    ap.add_argument('--out', default=None, help='padrão: <pareto>/edgeset')
     args = ap.parse_args()
+    DIR_PARETO, ESTAGIO = args.pareto, args.estagio
+    args.out = args.out or os.path.join(DIR_PARETO, 'edgeset')
     os.makedirs(args.out, exist_ok=True)
     if not args.consolidar:
         for v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS'):
