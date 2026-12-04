@@ -30,6 +30,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 import numpy as np
+import pandas as pd
 
 import config
 
@@ -57,8 +58,9 @@ def decimar(pts):
 
 
 def tracados(df, E_cand):
-    """Polilinhas [lat, lon] das arestas PAIS (pelo rio) e dos enlaces candidatos:
-    comunidade→PAIS pelo rio, comunidade↔comunidade em linha reta."""
+    """Polilinhas [lat, lon] das arestas PAIS e dos enlaces candidatos, todas pelo
+    leito do rio (enlaces: traçado guardado em rotas_candidatas.json)."""
+    from analysis.evolutionary import rotas
     from data.edges import arestas_pais
     from data.nodes import nos_pais
     from data.rivers import build_river_graph, fluvial_path_pais_pair, snap_pais_to_rivers
@@ -78,10 +80,10 @@ def tracados(df, E_cand):
 
     arestas = [dict(u=u, v=v, km=float(a['extensao_km']), status=a['status'], pts=pelo_rio(u, v))
                for u, v, a in arestas_pais]
+    guardadas = {frozenset((r['u'], r['v'])): r['pts'] for r in rotas.carregar(df) if r['pts']}
     enlaces = []
     for g, r in E_cand.iterrows():
-        pts = (pelo_rio(r['u'], r['v']) if r['tipo'] == 'cand_pais'
-               else [list(coords[r['u']]), list(coords[r['v']])])
+        pts = guardadas.get(frozenset((r['u'], r['v']))) or pelo_rio(r['u'], r['v'])
         enlaces.append(dict(g=int(g), u=r['u'], v=r['v'], tipo=r['tipo'],
                             km=float(r['km']), pts=pts))
     return arestas, enlaces
@@ -95,20 +97,43 @@ def descrever(problem, x, rotulo, ref, origem=None):
     fo = problem.originais(problem.objetivos_brutos(x))[0]
     return dict(rotulo=rotulo, ref=ref, origem=origem, genes=[int(g) for g in np.flatnonzero(x)],
                 custo=float(fo[0]), impacto=float(fo[1]), pop=float(fo[2]),
-                robustez=float(fo[3]), n_enlaces=int(x.sum()),
+                robustez=float(fo[3]), n_enlaces=int(x.sum()), km_novo=float(problem._km[x].sum()),
                 servidas=sorted(n for n, d in S.nodes(data=True) if d.get('papel') == 'candidata'))
 
 
-def solucoes(problem, df, X, origem=None):
-    """Front + referências (PAIS puro, TCC, MST), sem duplicatas, ordenado por custo."""
+def problema_com_tcc(alcance):
+    """Problema da instância com os enlaces do TCC que passam do alcance acrescentados
+    no fim (genes que o front nunca ativa): o TCC original vira representável."""
+    from analysis.evolutionary.candidates import build_candidate_edges
+    from analysis.evolutionary.problem import PAISProblem, montar_problema
+    from analysis.evolutionary.seeds import genes_da_topologia
+    problem, df, E = montar_problema(alcance, normalizar=False)
+    E_tudo = build_candidate_edges(df, 1e9)
+    ja = {frozenset(p) for p in zip(E['u'], E['v'])}
+    tcc = E_tudo[genes_da_topologia(E_tudo, df, adaptar=False)]
+    extra = tcc[[frozenset(p) not in ja for p in zip(tcc['u'], tcc['v'])]]
+    E_ext = pd.concat([E, extra], ignore_index=True)
+    E_ext.index.name = 'gene'
+    pop = dict(zip(df['Cidade_Candidata'], df['Populacao']))
+    return PAISProblem(problem.G_pais, E_ext, pop), df, len(E)
+
+
+def solucoes(problem, df, X, origem=None, n_busca=None):
+    """Front + referências (PAIS puro, TCC original, MST da instância), sem duplicatas,
+    ordenado por custo. n_busca = genes da instância (os demais são só do TCC)."""
     from analysis.evolutionary.seeds import genes_da_topologia, genes_mst
+    n_busca = n_busca or problem.n_var
+    X = np.hstack([X, np.zeros((len(X), problem.n_var - X.shape[1]), dtype=bool)])
     por_genes = {}
     for k, x in enumerate(X):
         por_genes[tuple(np.flatnonzero(x))] = descrever(
             problem, x, '', None, None if origem is None else str(origem[k]))
+    mst = np.zeros(problem.n_var, dtype=bool)
+    mst[:n_busca] = genes_mst(problem.E_cand.iloc[:n_busca])
     refs = [('PAIS sem expansão', 'pais', np.zeros(problem.n_var, dtype=bool)),
-            ('Heurística do TCC (hub-and-spoke)', 'tcc', genes_da_topologia(problem.E_cand, df)),
-            ('Árvore geradora mínima (MST)', 'mst', genes_mst(problem.E_cand))]
+            ('Heurística do TCC (hub-and-spoke)', 'tcc',
+             genes_da_topologia(problem.E_cand, df, adaptar=False)),
+            ('Árvore geradora mínima (MST)', 'mst', mst)]
     for rotulo, ref, x in refs:
         por_genes[tuple(np.flatnonzero(x))] = descrever(problem, x, rotulo, ref)
     linhas = sorted(por_genes.values(), key=lambda r: r['custo'])
@@ -127,30 +152,31 @@ def carregar_json(path):
         return json.load(fh)
 
 
-def carregar_tracados_cache(alcance):
+def carregar_tracados_cache(alcance, n_enlaces):
     """pais, candidatas e enlaces do JSON anterior, se for do mesmo alcance
     (os traçados só dependem do alcance, não do front)."""
     if not os.path.exists(DADOS_JSON):
         return None
     d = carregar_json(DADOS_JSON)
-    if d.get('meta', {}).get('alcance_km') != alcance:
+    m = d.get('meta', {})
+    if m.get('alcance_km') != alcance or m.get('n_enlaces') != n_enlaces or m.get('tracado') != 'rio':
         return None
     return d['pais'], d['candidatas'], d['enlaces']
 
 
 def calcular_dados(front_path, alcance, titulo):
     """Monta o JSON do front (mapa, candidatas, enlaces, topologias) a partir de um .npz."""
-    from analysis.evolutionary.problem import montar_problema
     from data.nodes import nos_pais
     d = np.load(front_path)
     X = np.atleast_2d(d['X']).astype(bool)
     origem = d['origem'].astype(str) if 'origem' in d.files else None
     n_total = int(d['n_total']) if 'n_total' in d.files else int(len(X))
-    problem, df, E_cand = montar_problema(alcance)
+    problem, df, n_busca = problema_com_tcc(alcance)
+    E_cand = problem.E_cand
     print(f'  + front: {len(X)} topologias (de {n_total} não dominadas) de '
           f'{os.path.relpath(front_path, ROOT)}')
-    sols = solucoes(problem, df, X, origem)
-    cache = carregar_tracados_cache(alcance)
+    sols = solucoes(problem, df, X, origem, n_busca)
+    cache = carregar_tracados_cache(alcance, len(E_cand))
     if cache:
         pais, candidatas, enlaces = cache
         print('  + traçados reaproveitados do JSON anterior (mesmo alcance)')
@@ -168,7 +194,7 @@ def calcular_dados(front_path, alcance, titulo):
         'meta': {'titulo': titulo, 'fonte': os.path.relpath(front_path, ROOT),
                  'n_front': int(len(X)), 'n_total': n_total, 'alcance_km': alcance,
                  'gerado_em': datetime.datetime.now().strftime('%d/%m/%Y %H:%M'),
-                 'n_candidatas': int(len(df))},
+                 'n_candidatas': int(len(df)), 'n_enlaces': int(len(E_cand)), 'tracado': 'rio'},
         'pais': pais,
         'candidatas': candidatas,
         'enlaces': enlaces,

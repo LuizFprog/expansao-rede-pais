@@ -88,7 +88,7 @@ aside { min-height: 0; overflow-y: auto; border-right: 1px solid var(--borda); p
   </div>
   <nav class="abas" id="abas" aria-label="Visões do dashboard">
     <button data-aba="front" class="ativa" title="Dois gráficos 2D do front; clique num ponto para ver a topologia no mapa">Front de Pareto</button>
-    <button data-aba="3d" title="Os 4 objetivos num gráfico 3D (custo, população, robustez; cor = cabo novo), com o mapa">Front em 3D</button>
+    <button data-aba="3d" title="Os 4 objetivos num gráfico 3D (custo, população, robustez; cor = impacto ambiental), com o mapa">Front em 3D</button>
     <button data-aba="geracao" data-evo title="O front 3D se formando geração a geração">Front por geração</button>
     <button data-aba="trilha" data-evo title="Custo × população × geração">Trilha da busca</button>
     <button data-aba="curvas" data-evo title="Hipervolume, custo-benefício e nº de soluções ao longo das gerações">Curvas de convergência</button>
@@ -115,7 +115,7 @@ aside { min-height: 0; overflow-y: auto; border-right: 1px solid var(--borda); p
         <h2 id="c-rotulo">Selecione um ponto do front</h2>
         <div class="kpis">
           <div class="kpi"><div class="l">Custo total</div><div class="v" id="c-custo">–</div><div class="d" id="c-custo-d"></div></div>
-          <div class="kpi"><div class="l">Cabo novo (impacto)</div><div class="v" id="c-impacto">–</div><div class="d" id="c-impacto-d"></div></div>
+          <div class="kpi"><div class="l">Impacto ambiental</div><div class="v" id="c-impacto">–</div><div class="d" id="c-impacto-d"></div></div>
           <div class="kpi"><div class="l">População atendida</div><div class="v" id="c-pop">–</div><div class="d" id="c-pop-d"></div></div>
           <div class="kpi"><div class="l">Robustez (λ₂ norm.)</div><div class="v" id="c-rob">–</div><div class="d" id="c-rob-d"></div></div>
         </div>
@@ -137,7 +137,7 @@ aside { min-height: 0; overflow-y: auto; border-right: 1px solid var(--borda); p
   <section id="vista-geracao" class="aba larga" hidden>
     <div class="bloco">
       <h2>Front por geração: os quatro objetivos num gráfico, uma geração por vez</h2>
-      <p>Eixos: custo, população atendida e robustez; cor: cabo novo lançado. Quadrado, cruz e losango marcam o PAIS sem expansão, a heurística do TCC e a árvore mínima. Use o controle deslizante (ou ▶) para ver o front se formar ao longo das gerações. Uma execução por algoritmo (a de hipervolume final mediano entre as sementes), com eixos fixos para comparar os três.</p>
+      <p>Eixos: custo, população atendida e robustez; cor: impacto ambiental (km de cabo novo ponderados pela sensibilidade do corredor). Quadrado, cruz e losango marcam o PAIS sem expansão, a heurística do TCC e a árvore mínima. Use o controle deslizante (ou ▶) para ver o front se formar ao longo das gerações. Uma execução por algoritmo (a de hipervolume final mediano entre as sementes), com eixos fixos para comparar os três.</p>
       <div class="legenda-alg" id="leg-geracao"></div>
       <div class="grid3" id="unificado"></div>
       <p class="nota">Os fronts por geração são os da população naquela geração, sem a limpeza de enlaces soltos aplicada só ao front final; por isso alguns pontos aparecem mais caros do que a versão limpa das abas anteriores. <span id="info-geracao"></span></p>
@@ -160,7 +160,7 @@ aside { min-height: 0; overflow-y: auto; border-right: 1px solid var(--borda); p
       <div class="grid2x2">
         <div id="c-hv" class="g2d"></div>
         <div id="c-hv2" class="g2d"></div>
-        <div id="c-custo" class="g2d"></div>
+        <div id="cc-custo" class="g2d"></div>
         <div id="c-nd" class="g2d"></div>
       </div>
       <p class="nota" id="info-curvas"></p>
@@ -255,7 +255,7 @@ aside { min-height: 0; overflow-y: auto; border-right: 1px solid var(--borda); p
   const maxImp = Math.max(...S.map(s => s.impacto), 1);
   const tam = s => 7 + 16 * s.impacto / maxImp;
   function rotuloCurto(s) {
-    return `<b>${s.rotulo}</b><br>${bi(s.custo)} · ${fmt(s.impacto)} km · ${mi(s.pop)} · λ₂ ${fmt(s.robustez, 4)}<br>` +
+    return `<b>${s.rotulo}</b><br>${bi(s.custo)} · ${fmt(s.impacto)} km pond. · ${mi(s.pop)} · λ₂ ${fmt(s.robustez, 4)}<br>` +
            `${s.n_enlaces} enlaces · ${s.servidas.length}/${DADOS.meta.n_candidatas} comunidades`;
   }
   function traces(xf, yf, corf, corTitulo, escala) {
@@ -281,7 +281,7 @@ aside { min-height: 0; overflow-y: auto; border-right: 1px solid var(--borda); p
   Plotly.newPlot('g1', traces(s => s.custo / 1e9, s => s.pop / 1e6, s => s.robustez, 'robustez', 'Viridis'),
                  layout2d('Custo total (R$ bilhões)', 'População atendida (mi hab.)'), cfg);
   Plotly.newPlot('g2', traces(s => s.impacto / 1e3, s => s.robustez, s => s.pop / 1e6, 'população (mi)', 'Plasma'),
-                 layout2d('Cabo novo (mil km)', 'Robustez (λ₂ normalizado)'), cfg);
+                 layout2d('Impacto ambiental (mil km ponderados)', 'Robustez (λ₂ normalizado)'), cfg);
   ['g1', 'g2'].forEach(id => el(id).on('plotly_click', ev => selecionar(ev.points[0].customdata)));
 
   // ---------- front em 3D (criado ao abrir a aba) ----------
@@ -292,7 +292,7 @@ aside { min-height: 0; overflow-y: auto; border-right: 1px solid var(--borda); p
       customdata: front.map(s => s.id), type: 'scatter3d', mode: 'markers', name: 'front',
       text: front.map(s => rotuloCurto(s)), hovertemplate: '%{text}<extra></extra>',
       marker: { size: 4, color: front.map(s => s.impacto / 1e3), colorscale: 'Plasma', showscale: true,
-                colorbar: { title: { text: 'cabo novo (mil km)', side: 'right' }, thickness: 10, len: 0.6, tickfont: { size: 10 } },
+                colorbar: { title: { text: 'impacto (mil km pond.)', side: 'right' }, thickness: 10, len: 0.6, tickfont: { size: 10 } },
                 line: { color: '#ffffff', width: front.map(() => 0) }, opacity: 0.9 }
     }];
     for (const ref of Object.keys(COR_REF)) {
@@ -303,7 +303,7 @@ aside { min-height: 0; overflow-y: auto; border-right: 1px solid var(--borda); p
     }
     Plotly.newPlot('g3', t3, Object.assign({}, basePlot, {
       margin: { l: 0, r: 0, t: 26, b: 0 }, showlegend: false, uirevision: 'fixo',
-      title: { text: 'Os 4 objetivos: eixos custo, população e robustez; cor = cabo novo', font: { size: 12 } },
+      title: { text: 'Os 4 objetivos: eixos custo, população e robustez; cor = impacto ambiental', font: { size: 12 } },
       scene: { xaxis: eixo3('Custo (R$ bi)'), yaxis: eixo3('População (mi)'), zaxis: eixo3('Robustez λ₂'),
                camera: { eye: { x: 1.6, y: -1.7, z: 0.9 } } },
     }), cfg);
@@ -315,8 +315,8 @@ aside { min-height: 0; overflow-y: auto; border-right: 1px solid var(--borda); p
     el('vista-front').classList.toggle('modo-3d', ligado);
     el('g1').hidden = ligado; el('g2').hidden = ligado; el('g3').hidden = !ligado;
     el('desc-front').textContent = ligado
-      ? 'Os quatro objetivos num gráfico só: custo, população e robustez nos eixos e cabo novo na cor. Gire com o mouse; clique num ponto para ver a topologia no mapa.'
-      : 'Cada ponto é uma topologia de expansão (um mapa). Acima, custo × população com a robustez na cor; abaixo, cabo novo × robustez com a população na cor; o marcador cresce com o cabo novo. Clique num ponto para ver a topologia no mapa.';
+      ? 'Os quatro objetivos num gráfico só: custo, população e robustez nos eixos e impacto ambiental na cor. Gire com o mouse; clique num ponto para ver a topologia no mapa.'
+      : 'Cada ponto é uma topologia de expansão (um mapa). Acima, custo × população com a robustez na cor; abaixo, impacto ambiental × robustez com a população na cor; o marcador cresce com o impacto. Clique num ponto para ver a topologia no mapa.';
   }
 
   // ---------- seleção de uma topologia ----------
@@ -342,8 +342,8 @@ aside { min-height: 0; overflow-y: auto; border-right: 1px solid var(--borda); p
     const nRio = s.genes.filter(g => E[g].tipo === 'cand_pais').length;
     el('c-custo').textContent = bi(s.custo);
     el('c-custo-d').textContent = `${pct(s.custo, base.custo)} vs PAIS puro · ${pct(s.custo, tcc.custo)} vs TCC`;
-    el('c-impacto').textContent = fmt(s.impacto) + ' km';
-    el('c-impacto-d').textContent = `${s.n_enlaces} enlaces: ${nRio} pelo rio, ${s.n_enlaces - nRio} entre comunidades`;
+    el('c-impacto').textContent = fmt(s.impacto) + ' km pond.';
+    el('c-impacto-d').textContent = `${fmt(s.km_novo)} km de cabo novo · ${s.n_enlaces} enlaces: ${nRio} acessos ao PAIS, ${s.n_enlaces - nRio} entre comunidades`;
     el('c-pop').textContent = mi(s.pop);
     el('c-pop-d').textContent = `${fmt(s.pop - base.pop)} hab. a mais que o PAIS puro · ${pct(s.pop, tcc.pop)} vs TCC`;
     el('c-rob').textContent = fmt(s.robustez, 4);
@@ -401,7 +401,7 @@ aside { min-height: 0; overflow-y: auto; border-right: 1px solid var(--borda); p
       const traco = F => ({
         type: 'scatter3d', mode: 'markers', x: F.map(p => p[0] / 1e9), y: F.map(p => p[2] / 1e6), z: F.map(p => p[3]),
         marker: { size: 3.2, color: F.map(p => p[1] / 1e3), colorscale: 'Plasma', cmin: fx.cabo[0], cmax: fx.cabo[1],
-                  colorbar: { title: { text: 'cabo (mil km)' }, thickness: 9, len: 0.6, tickfont: { size: 9 } }, opacity: 0.9 },
+                  colorbar: { title: { text: 'impacto (mil km pond.)' }, thickness: 9, len: 0.6, tickfont: { size: 9 } }, opacity: 0.9 },
         hovertemplate: 'custo R$ %{x:.2f} bi<br>população %{y:.2f} mi<br>robustez %{z:.4f}<br>cabo %{marker.color:.1f} mil km<extra></extra>',
       });
       const ult = fr.F.length - 1;
@@ -474,8 +474,8 @@ aside { min-height: 0; overflow-y: auto; border-right: 1px solid var(--borda); p
       });
       Plotly.newPlot(id, tr.concat(extras), Object.assign({}, basePlot, {
         title: { text: titulo, font: { size: 12 } }, margin: { l: 50, r: 10, t: 34, b: 40 },
-        showlegend: id === 'c-hv' || id === 'c-custo',
-        legend: { font: { size: 9 }, x: 0.02, y: id === 'c-custo' ? 0.98 : 0.02, bgcolor: 'rgba(22,32,28,.7)' },
+        showlegend: id === 'c-hv' || id === 'cc-custo',
+        legend: { font: { size: 9 }, x: 0.02, y: id === 'cc-custo' ? 0.98 : 0.02, bgcolor: 'rgba(22,32,28,.7)' },
         xaxis: eixo('Geração'), yaxis: eixo(ytitulo),
       }), cfg);
       return el(id);
@@ -486,7 +486,7 @@ aside { min-height: 0; overflow-y: auto; border-right: 1px solid var(--borda); p
     return [
       curva('c-hv', 'Hipervolume (4 objetivos)', 'HV', [['hv', 'solid', '']]),
       curva('c-hv2', 'Hipervolume de custo × população', 'HV 2D', [['hv2', 'solid', '']]),
-      curva('c-custo', 'Custo para 50% (cheia) e 90% (tracejada) do ganho de população do TCC', 'R$ bilhões',
+      curva('cc-custo', 'Custo para 50% (cheia) e 90% (tracejada) do ganho de população do TCC', 'R$ bilhões',
             [['custo_50', 'solid', ' · 50%'], ['custo_90', 'dash', ' · 90%']], 1e9,
             [linhaRef('mst', 'MST (100% do ganho)'), linhaRef('tcc', 'TCC (100% do ganho)')]),
       curva('c-nd', 'Soluções não dominadas na população', 'nº', [['n_nd', 'solid', '']]),

@@ -99,7 +99,7 @@ def plot_unificado_3d(fronts, path, titulo=None):
         ax.set_zlabel('Robustez (lambda_2 norm.)', labelpad=6)
         ax.set_title(f'{alg} ({len(F)} soluções)', fontweight='bold')
         ax.view_init(elev=20, azim=-50)
-    fig.colorbar(sc, ax=fig.axes, shrink=0.65, pad=0.03, label='Cabo novo (mil km)')
+    fig.colorbar(sc, ax=fig.axes, shrink=0.65, pad=0.03, label='Impacto ambiental (mil km ponderados)')
     if titulo:
         fig.suptitle(titulo, fontweight='bold')
     fig.savefig(path, dpi=150, bbox_inches='tight')
@@ -109,7 +109,7 @@ def plot_unificado_3d(fronts, path, titulo=None):
 def plot_relacao_objetivos(F_orig, grupos, path, titulo=None):
     """Matriz de dispersão dos 4 objetivos no front final (sentido original):
     histogramas na diagonal, dispersões abaixo e Spearman acima; cor = grupo."""
-    nomes = ['Custo (R$ bi)', 'Cabo novo (mil km)', 'População (mi)', 'Robustez lambda_2']
+    nomes = ['Custo (R$ bi)', 'Impacto (mil km pond.)', 'População (mi)', 'Robustez lambda_2']
     V = np.asarray(F_orig, dtype=float) / np.array([1e9, 1e3, 1e6, 1.0])
     grupos = np.asarray(grupos)
     gs = list(dict.fromkeys(grupos))

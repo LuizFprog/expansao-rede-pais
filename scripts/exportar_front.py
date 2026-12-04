@@ -5,8 +5,8 @@ não dominadas em X_total/F_total e um subconjunto representativo de até --n-ma
 em X/F (amostragem do ponto mais distante no espaço normalizado dos objetivos,
 preservando os extremos), com a origem (algoritmo) de cada uma.
 
-Uso: python scripts/exportar_front.py [--estagio principal] [--alcance 150] [--n-max 200]
-         [--saida outputs/pareto/front_principal.npz]
+Uso: python scripts/exportar_front.py [--estagio principal [outro ...]] [--alcance 150]
+         [--n-max 200] [--out outputs/pareto] [--saida outputs/pareto/front_principal.npz]
 """
 
 import argparse
@@ -56,19 +56,24 @@ def amostra_representativa(Fn, n_max):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--estagio', default='principal', choices=list(pe.ESTAGIOS))
+    ap.add_argument('--estagio', nargs='+', default=['principal'], choices=list(pe.ESTAGIOS))
     ap.add_argument('--alcance', type=int, default=150)
     ap.add_argument('--n-max', type=int, default=200)
+    ap.add_argument('--out', default=config.output('pareto'), help='pasta com runs/ do estágio')
     ap.add_argument('--saida', default=None)
     args = ap.parse_args()
-    out_dir = config.output('pareto')
-    saida = args.saida or os.path.join(out_dir, f'front_{args.estagio}_{args.alcance}km.npz')
-    e = pe.ESTAGIOS[args.estagio]
-    sementes = set(range(e['semente_inicial'], e['semente_inicial'] + e['sementes']))
-    configs = pe.configs_do_estagio(args.estagio, out_dir)
+    out_dir = args.out
+    saida = args.saida or os.path.join(out_dir, f'front_{"_".join(args.estagio)}_{args.alcance}km.npz')
+    partes, configs, n_cfg = [], [], 0
+    for est in args.estagio:
+        e = pe.ESTAGIOS[est]
+        sementes = set(range(e['semente_inicial'], e['semente_inicial'] + e['sementes']))
+        cfg = pe.configs_do_estagio(est, out_dir)
+        partes.append(carregar_X(out_dir, args.alcance, cfg, sementes))
+        n_cfg += len(cfg) * len(sementes)
 
     prob, _, _ = pe.problema(args.alcance)
-    X, origem = carregar_X(out_dir, args.alcance, configs, sementes)
+    X, origem = np.vstack([p[0] for p in partes]), np.concatenate([p[1] for p in partes])
     n_exec = len(X)
     _, idx = np.unique(X, axis=0, return_index=True)
     idx = np.sort(idx)
@@ -80,7 +85,7 @@ def main():
     np.savez_compressed(saida, X=X[sel], F=F[sel], origem=origem[sel], n_total=len(X),
                         X_total=X, F_total=F, origem_total=origem)
     por_alg = {str(a): int((origem == a).sum()) for a in sorted(set(origem))}
-    print(f'{n_exec} soluções em {len(configs) * len(sementes)} execuções -> {len(idx)} distintas '
+    print(f'{n_exec} soluções em {n_cfg} execuções -> {len(idx)} distintas '
           f'-> {len(X)} não dominadas {por_alg} -> {len(sel)} representativas')
     print(f'salvo em {os.path.relpath(saida, ROOT)}')
 
