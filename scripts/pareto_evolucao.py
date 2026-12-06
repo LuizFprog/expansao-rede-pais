@@ -47,7 +47,7 @@ NOMES = {'nsga2': 'NSGA-II', 'nsga3': 'NSGA-III', 'moead': 'MOEA/D'}
 CORES = {'nsga2': '#0f6b5c', 'nsga3': '#6d4fa3', 'moead': '#b86f14'}
 METRICAS = ['hv', 'hv2', 'custo_50', 'custo_90', 'n_nd']
 ROTULO_OBJ = {'custo': 'custo', 'impacto_ambiental': 'impacto',
-              'populacao_atendida': 'população', 'robustez': 'robustez'}
+              'populacao_atendida': 'população', 'robustez': 'conectividade'}
 _cache = {}
 
 
@@ -204,7 +204,7 @@ def consolidar(out_dir, out_pareto, alcance, n_sementes, pagina=True):
                      'Trilha do front ao longo das gerações (execução de HV mediano)')
     plot_unificado_3d({NOMES[a]: fr['F'][-1] for a, fr in frames.items()},
                       os.path.join(out_dir, 'evolucao_3d_unificado.png'),
-                      'Front final com os 4 objetivos: eixos custo, população e robustez; cor = impacto ambiental')
+                      'Front final com os 4 objetivos: eixos custo, população e conectividade espectral; cor = impacto ambiental')
     plot_relacao_objetivos(F_total * PAISProblem.SINAL, [NOMES.get(o, o) for o in origem_total],
                            os.path.join(out_dir, 'relacao_objetivos.png'),
                            f'Relação entre os objetivos no front de referência ({len(F_total)} soluções)')
@@ -239,7 +239,7 @@ def consolidar(out_dir, out_pareto, alcance, n_sementes, pagina=True):
                                         F_orig[:, 2].round(0), F_orig[:, 3].round(6)]).tolist(),
                   'origem': [str(o) for o in origem_total],
                   'rho': rho.round(3).tolist(),
-                  'nomes': ['Custo (R$ bi)', 'Impacto (mil km pond.)', 'População (mi)', 'Robustez λ₂']},
+                  'nomes': ['Custo (R$ bi)', 'Impacto (mil km pond.)', 'População (mi)', 'Conectividade λ₂']},
         'refs': {k: (v * PAISProblem.SINAL).tolist() for k, v in refs_F.items()},
     }
     para_json = lambda o: o.item() if hasattr(o, 'item') else str(o)

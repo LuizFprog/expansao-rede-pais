@@ -84,7 +84,7 @@ def plot_evolucao_3d(frames, path, titulo=None,
 
 
 def plot_unificado_3d(fronts, path, titulo=None):
-    """Os 4 objetivos num gráfico só: custo, população e robustez nos eixos e cabo
+    """Os 4 objetivos num gráfico só: custo, população e conectividade espectral nos eixos e impacto
     novo na cor; um painel por algoritmo. fronts: {alg: array no sentido original}."""
     n = len(fronts)
     fig = plt.figure(figsize=(6.2 * n, 5.8))
@@ -96,7 +96,7 @@ def plot_unificado_3d(fronts, path, titulo=None):
                         vmin=0, vmax=vmax, s=16, alpha=0.9, depthshade=False)
         ax.set_xlabel('Custo (R$ bi)', labelpad=6)
         ax.set_ylabel('População (mi hab.)', labelpad=6)
-        ax.set_zlabel('Robustez (lambda_2 norm.)', labelpad=6)
+        ax.set_zlabel('Conectividade espectral (lambda_2)', labelpad=6)
         ax.set_title(f'{alg} ({len(F)} soluções)', fontweight='bold')
         ax.view_init(elev=20, azim=-50)
     fig.colorbar(sc, ax=fig.axes, shrink=0.65, pad=0.03, label='Impacto ambiental (mil km ponderados)')
@@ -109,7 +109,7 @@ def plot_unificado_3d(fronts, path, titulo=None):
 def plot_relacao_objetivos(F_orig, grupos, path, titulo=None):
     """Matriz de dispersão dos 4 objetivos no front final (sentido original):
     histogramas na diagonal, dispersões abaixo e Spearman acima; cor = grupo."""
-    nomes = ['Custo (R$ bi)', 'Impacto (mil km pond.)', 'População (mi)', 'Robustez lambda_2']
+    nomes = ['Custo (R$ bi)', 'Impacto (mil km pond.)', 'População (mi)', 'Conectividade lambda_2']
     V = np.asarray(F_orig, dtype=float) / np.array([1e9, 1e3, 1e6, 1.0])
     grupos = np.asarray(grupos)
     gs = list(dict.fromkeys(grupos))
